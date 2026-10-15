@@ -458,20 +458,46 @@ class AppPolare(tk.Tk):
             btn_entrar.click()
             self.after(0, lambda: self.adicionar_log("✅ Login enviado com sucesso!"))
 
-            # 3. Seleção de Vínculo: bc4d833e-fc44-4662-81e9-9f9c5e8e118c
-            self.after(0, lambda: self.adicionar_log("Verificando seleção de vínculo (bc4d833e-fc44-4662-81e9-9f9c5e8e118c)..."))
+            # 3. Seleção dinâmica do Vínculo: servidor | 2011656
+            self.after(0, lambda: self.adicionar_log("Localizando vínculo de 'servidor' (matrícula 2011656)..."))
             time.sleep(2)
-            seletor_vinculo = f"a[href*='{VINCULO_ID_PADRAO}']"
 
-            for _ in range(15):
-                if "vinculos" in self.driver.current_url or self.driver.find_elements(By.CSS_SELECTOR, seletor_vinculo):
+            for _ in range(20):
+                if "vinculos" in self.driver.current_url or self.driver.execute_script("return !!document.querySelector('a[href*=\"/polare/vinculos/\"]');"):
                     break
                 time.sleep(0.5)
 
-            links_vinculo = self.driver.find_elements(By.CSS_SELECTOR, seletor_vinculo)
-            if links_vinculo:
-                self.driver.execute_script("arguments[0].click();", links_vinculo[0])
-                self.after(0, lambda: self.adicionar_log("✅ Vínculo selecionado com sucesso!"))
+            url_vinculo = self.driver.execute_script("""
+                const matricula = "2011656";
+                const links = Array.from(document.querySelectorAll('a[href*="/polare/vinculos/"]'));
+                if (!links.length) return null;
+
+                let linkEscolhido = links.find(a => {
+                    const card = a.closest('[role="radio"]') || a.parentElement.parentElement;
+                    const texto = (card ? card.textContent : a.textContent || '').toLowerCase();
+                    return texto.includes('servidor') && texto.includes(matricula) && (texto.includes('registros') || texto.includes('academicos'));
+                });
+
+                if (!linkEscolhido) {
+                    linkEscolhido = links.find(a => {
+                        const t = (a.textContent || '').toLowerCase();
+                        return t.includes('servidor') && t.includes(matricula);
+                    });
+                }
+
+                if (!linkEscolhido) {
+                    linkEscolhido = links.find(a => (a.textContent || '').toLowerCase().includes('servidor'));
+                }
+
+                if (linkEscolhido) {
+                    linkEscolhido.click();
+                    return linkEscolhido.href;
+                }
+                return null;
+            """)
+
+            if url_vinculo:
+                self.after(0, lambda: self.adicionar_log("✅ Vínculo de servidor (matrícula 2011656) selecionado com sucesso!"))
             else:
                 self.after(0, lambda: self.adicionar_log("ℹ️ Já direcionado para a página principal."))
 

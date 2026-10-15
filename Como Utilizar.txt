@@ -3,8 +3,8 @@ Como Utilizar o Robô Polare (Automação End-to-End)
 
 Novidades desta versão:
 - Fluxo 100% automático desde o login até a entrega final!
-- O robô faz o login no SSO, seleciona o vínculo 'bc4d833e-fc44-4662-81e9-9f9c5e8e118c'
-  e navega sozinho até o formulário de cadastro de entregas.
+- O robô faz o login no SSO, seleciona automaticamente o vínculo de servidor
+  com a matrícula '2011656' (Coord. Registros Acadêmicos) e navega sozinho até o formulário.
 - Correção do popup de calendário: a janela suspensa de datas é fechada automaticamente.
 - Dados de acesso (usuário e senha) ficam salvos localmente no arquivo 'config_acesso.json'
   e estão protegidos no .gitignore para nunca irem ao GitHub.

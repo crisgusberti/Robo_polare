@@ -5,7 +5,7 @@ Autor: Cristian Gusberti (IFRS)
 Fluxo 100% Automatizado:
 1. Acessa o Polare e clica em 'Logar Com'
 2. Preenche Usuário e Senha na Autenticação Integrada (DTI/SSO) e clica em Entrar
-3. Seleciona o Vínculo: bc4d833e-fc44-4662-81e9-9f9c5e8e118c (Coord. Registros Acadêmicos)
+3. Seleciona dinamicamente o Vínculo de 'servidor' com a matrícula 2011656 (Coord. Registros Acadêmicos)
 4. Navega até 'Minhas Entregas' e clica em '+ Cadastrar entrega'
 5. Preenche Processo (5438) e Atividade (21127 - Assessoria, Apoio ou Atendimento Técnico)
 6. Preenche Título e Assunto com a semana atual (Segunda a Sexta)
@@ -42,7 +42,8 @@ ARQUIVO_CONFIG = "config_acesso.json"
 ARQUIVO_TAREFAS = "Tarefas da Semana.txt"
 
 URL_INICIAL = "https://polare.ifrs.edu.br/polare/"
-VINCULO_ID_PADRAO = "bc4d833e-fc44-4662-81e9-9f9c5e8e118c"
+MATRICULA_SERVIDOR = "2011656"
+
 PROCESSO_VALOR = "5438"
 ATIVIDADE_VALOR = "21127"
 ATIVIDADE_TEXTO_BUSCA = "Assessoria"
@@ -53,7 +54,7 @@ def carregar_credenciais():
     credenciais = {
         "usuario": "",
         "senha": "",
-        "vinculo_id": VINCULO_ID_PADRAO
+        "matricula": MATRICULA_SERVIDOR
     }
 
     if os.path.exists(ARQUIVO_CONFIG):
@@ -62,11 +63,10 @@ def carregar_credenciais():
                 dados = json.load(f)
                 credenciais["usuario"] = dados.get("usuario", "").strip()
                 credenciais["senha"] = dados.get("senha", "").strip()
-                credenciais["vinculo_id"] = dados.get("vinculo_id", VINCULO_ID_PADRAO).strip()
+                credenciais["matricula"] = dados.get("matricula", MATRICULA_SERVIDOR).strip()
         except Exception as e:
             print(f"⚠️ Erro ao ler '{ARQUIVO_CONFIG}': {e}", flush=True)
 
-    # Se faltar usuário ou senha, solicita no terminal
     if not credenciais["usuario"]:
         print("\n🔑 DADOS DE ACESSO AO POLARE (Salvos apenas na sua máquina):", flush=True)
         credenciais["usuario"] = input("Digite seu Nome de Usuário (login): ").strip()
@@ -79,17 +79,17 @@ def carregar_credenciais():
 
         salvar = input("Deseja salvar estes dados no 'config_acesso.json' para não digitar novamente? (s/n): ")
         if salvar.lower() == 's':
-            salvar_credenciais(credenciais["usuario"], credenciais["senha"], credenciais["vinculo_id"])
+            salvar_credenciais(credenciais["usuario"], credenciais["senha"], credenciais["matricula"])
 
     return credenciais
 
 
-def salvar_credenciais(usuario, senha, vinculo_id=VINCULO_ID_PADRAO):
+def salvar_credenciais(usuario, senha, matricula=MATRICULA_SERVIDOR):
     """Salva credenciais no config_acesso.json local."""
     dados = {
         "usuario": usuario,
         "senha": senha,
-        "vinculo_id": vinculo_id,
+        "matricula": matricula,
         "aviso": "Este arquivo fica armazenado somente na sua máquina e está no .gitignore para nunca ir ao GitHub."
     }
     with open(ARQUIVO_CONFIG, "w", encoding="utf-8") as f:
@@ -150,7 +150,7 @@ def iniciar_navegador():
 
 
 def realizar_login_completo(driver, wait, credenciais):
-    """Executa o login, SSO e escolha do vínculo automaticamente."""
+    """Executa o login, SSO e escolha do vínculo dinâmico com base na matrícula."""
     print("\n--- PASSO 1: ACESSANDO O POLARE ---", flush=True)
     driver.get(URL_INICIAL)
 
@@ -176,7 +176,6 @@ def realizar_login_completo(driver, wait, credenciais):
         input_pass.send_keys(credenciais["senha"])
         print(f"✅ Usuário '{credenciais['usuario']}' e senha preenchidos.", flush=True)
 
-        # Clica no botão ENTRAR
         btn_entrar = driver.find_element(By.CSS_SELECTOR, "button.btn-login, button[name='submit']")
         btn_entrar.click()
         print("✅ Botão 'ENTRAR' clicado. Aguardando autenticação...", flush=True)
@@ -184,25 +183,55 @@ def realizar_login_completo(driver, wait, credenciais):
         print(f"❌ Erro na tela de login: {e}", flush=True)
         return False
 
-    # 3. Tela de Seleção de Vínculo
-    print("\n--- PASSO 3: SELEÇÃO DE VÍNCULO ---", flush=True)
+    # 3. Tela de Seleção de Vínculo: servidor | 2011656
+    print("\n--- PASSO 3: SELEÇÃO DO VÍNCULO (SERVIDOR | 2011656) ---", flush=True)
     time.sleep(2)
-    vinculo_id = credenciais.get("vinculo_id") or VINCULO_ID_PADRAO
-    seletor_vinculo = f"a[href*='{vinculo_id}']"
+    matricula = credenciais.get("matricula", MATRICULA_SERVIDOR)
 
     try:
-        # Aguarda aparecer a lista de vínculos ou verifica se já caiu na home
-        for _ in range(15):
-            if "vinculos" in driver.current_url or driver.find_elements(By.CSS_SELECTOR, seletor_vinculo):
+        # Aguarda a tela de vínculos aparecer ou verifica se já caiu na home
+        for _ in range(20):
+            if "vinculos" in driver.current_url or driver.execute_script("return !!document.querySelector('a[href*=\"/polare/vinculos/\"]');"):
                 break
             time.sleep(0.5)
 
-        links_vinculo = driver.find_elements(By.CSS_SELECTOR, seletor_vinculo)
-        if links_vinculo:
-            driver.execute_script("arguments[0].click();", links_vinculo[0])
-            print(f"✅ Vínculo '{vinculo_id}' selecionado com sucesso!", flush=True)
+        # Seleciona dinamicamente o link que contém 'servidor' e a matrícula '2011656'
+        url_vinculo = driver.execute_script("""
+            const matricula = arguments[0];
+            const links = Array.from(document.querySelectorAll('a[href*="/polare/vinculos/"]'));
+            if (!links.length) return null;
+
+            // 1. Prioridade: link com 'servidor', matrícula e 'registros' no container
+            let linkEscolhido = links.find(a => {
+                const card = a.closest('[role="radio"]') || a.parentElement.parentElement;
+                const texto = (card ? card.textContent : a.textContent || '').toLowerCase();
+                return texto.includes('servidor') && texto.includes(matricula) && (texto.includes('registros') || texto.includes('academicos'));
+            });
+
+            // 2. Fallback: qualquer link com 'servidor' e matrícula
+            if (!linkEscolhido) {
+                linkEscolhido = links.find(a => {
+                    const t = (a.textContent || '').toLowerCase();
+                    return t.includes('servidor') && t.includes(matricula);
+                });
+            }
+
+            // 3. Fallback: qualquer link com 'servidor'
+            if (!linkEscolhido) {
+                linkEscolhido = links.find(a => (a.textContent || '').toLowerCase().includes('servidor'));
+            }
+
+            if (linkEscolhido) {
+                linkEscolhido.click();
+                return linkEscolhido.href;
+            }
+            return null;
+        """, matricula)
+
+        if url_vinculo:
+            print(f"✅ Vínculo de servidor (matrícula {matricula}) selecionado!", flush=True)
         else:
-            print(f"ℹ️ Tela de seleção de vínculo não necessária ou já redirecionado para a página principal.", flush=True)
+            print(f"ℹ️ Seleção de vínculo não necessária ou já redirecionado.", flush=True)
     except Exception as e:
         print(f"⚠️ Aviso ao selecionar vínculo: {e}", flush=True)
 
@@ -210,22 +239,18 @@ def realizar_login_completo(driver, wait, credenciais):
     print("\n--- PASSO 4: NAVEGANDO ATÉ CADASTRO DE ENTREGA ---", flush=True)
     time.sleep(2)
     try:
-        # Tenta clicar no botão '+ Cadastrar entrega' diretamente se visível
         btns_cadastrar = driver.find_elements(By.CSS_SELECTOR, "a[href*='/entregas/new']")
         if btns_cadastrar:
             driver.execute_script("arguments[0].click();", btns_cadastrar[0])
             print("✅ Botão '+ Cadastrar entrega' clicado!", flush=True)
         else:
-            # Acessa 'Minhas Entregas' pelo menu lateral
             link_entregas = driver.find_elements(By.CSS_SELECTOR, "a[href*='/polare/entregas/current']")
             if link_entregas:
                 driver.execute_script("arguments[0].click();", link_entregas[0])
                 time.sleep(1.5)
-                # Clica em Cadastrar entrega
                 wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, "a[href*='/entregas/new']"))).click()
                 print("✅ Navegado para '+ Cadastrar entrega'!", flush=True)
             else:
-                # Fallback direto por URL
                 print("Navegando diretamente para a URL de cadastro...", flush=True)
                 driver.get("https://polare.ifrs.edu.br/polare/planos-individuais/1569/entregas/new?previousLink=meus-planos")
     except Exception as e:
@@ -239,7 +264,6 @@ def preencher_formulario(driver, wait, tarefas, texto_semana, data_hoje):
     """Preenche todos os campos do formulário de entrega."""
     print("\n--- PASSO 5: PREENCHENDO FORMULÁRIO DE ENTREGA ---", flush=True)
 
-    # Aguarda a tela de cadastro estar pronta
     wait.until(EC.presence_of_element_located((By.ID, "tituloEntrega")))
     time.sleep(1)
 
@@ -260,7 +284,7 @@ def preencher_formulario(driver, wait, tarefas, texto_semana, data_hoje):
     """, PROCESSO_VALOR)
     print(f"✅ Processo selecionado: {PROCESSO_VALOR}", flush=True)
 
-    # 2. Atividade: 21127 (aguarda carregar AJAX)
+    # 2. Atividade: 21127 (aguarda AJAX)
     print("Aguardando carregamento da atividade (21127) via AJAX...", flush=True)
     time.sleep(1.2)
     for _ in range(25):
@@ -311,16 +335,15 @@ def preencher_formulario(driver, wait, tarefas, texto_semana, data_hoje):
     """, texto_semana)
     print(f"✅ Título e Assunto preenchidos: '{texto_semana}'", flush=True)
 
-    # 4. Data Final (Hoje) e FECHAMENTO DO POPUP DE CALENDÁRIO
+    # 4. Data Final (Hoje) e Fechamento do Popup de Calendário
     driver.execute_script("""
         const df = document.querySelector('#dataFim');
         if (df) {
             df.value = arguments[0];
             df.dispatchEvent(new Event('input', { bubbles: true }));
             df.dispatchEvent(new Event('change', { bubbles: true }));
-            df.blur(); // Remove o foco para fechar o calendário
+            df.blur();
         }
-        // Remove qualquer janela flutuante do datepicker aberta para não ficar sobreposta
         document.querySelectorAll('.datepicker, .datepicker-dropdown').forEach(el => {
             el.style.display = 'none';
         });
@@ -361,7 +384,6 @@ def preencher_formulario(driver, wait, tarefas, texto_semana, data_hoje):
                 btn.click();
             """)
 
-            # Aguarda limpar
             for _ in range(15):
                 limpo = driver.execute_script("const input = document.querySelector('#input-new-subtarefa'); return input ? (input.value === '') : false;")
                 if limpo:
@@ -401,6 +423,7 @@ def main():
     texto_semana, data_hoje = calcular_semana_referencia()
 
     print(f"📌 Usuário: {credenciais['usuario']}", flush=True)
+    print(f"📌 Matrícula: {credenciais['matricula']}", flush=True)
     print(f"📌 Título e Assunto: '{texto_semana}'", flush=True)
     print(f"📅 Data Final (hoje): {data_hoje}", flush=True)
     print(f"📋 Subtarefas carregadas: {len(tarefas)} itens de '{ARQUIVO_TAREFAS}'", flush=True)

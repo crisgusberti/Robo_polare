@@ -23,7 +23,7 @@ Automação completa e leve desenvolvida para realizar o fluxo de ponta a ponta:
    - Acessa a tela inicial do Polare e clica em **"Logar Com"**.
    - Preenche **Usuário** e **Senha** na tela de Autenticação Integrada (DTI/SSO) e clica em **"ENTRAR"**.
 2. **Seleção de Vínculo**:
-   - Seleciona automaticamente o vínculo `bc4d833e-fc44-4662-81e9-9f9c5e8e118c` (*Coord. de Registros Acadêmicos - Reitoria*).
+   - Seleciona automaticamente o vínculo de **servidor** associado à matrícula **`2011656`** (*Coord. de Registros Acadêmicos - Reitoria*), independente de alterações de UUID da sessão.
 3. **Navegação**:
    - Navega até **Minhas Entregas** e clica em **"+ Cadastrar entrega"**.
 4. **Preenchimento dos Campos**:
