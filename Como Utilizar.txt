@@ -1,0 +1,46 @@
+Como Utilizar o Robô Polare (Versão Leve - Selenium)
+======================================================
+
+Preparação (Apenas na primeira vez)
+-----------------------------------
+1. Certifique-se de que o Python e o Google Chrome estão instalados no seu computador.
+2. No seu terminal, instale as dependências leves:
+   python -m pip install -r requirements.txt
+
+(Ou apenas dê dois cliques em "Robo Polare Selenium.bat", que ele instala sozinho se faltar).
+
+
+Forma 1: Dois cliques (Mais Rápido)
+-----------------------------------
+1. Edite o arquivo "Tarefas da Semana.txt" com as tarefas da sua semana.
+2. Dê dois cliques no arquivo:
+   Robo Polare Selenium.bat
+3. O Chrome se abrirá. Faça login com seu usuário e senha normalmente no Polare.
+4. Quando estiver na tela de cadastro de entrega, volte ao terminal e pressione ENTER.
+5. O script preencherá automaticamente:
+   - Processo: 5438
+   - Atividade: 21127 (Assessoria, Apoio ou Atendimento Técnico)
+   - Título e Assunto: "Tarefas da semana de DD/MM a DD/MM" (Segunda a Sexta)
+   - Prazo / Data Final: Data de hoje
+   - Status: Em execução
+   - Subtarefas: adicionadas com log em tempo real no console:
+     [1/11] Inserindo: ... ✅ Feito
+     [2/11] Inserindo: ... ✅ Feito
+     FIM! Sucessos: 11 | Falhas: 0
+
+
+Forma 2: Interface Desktop (Janela Gráfica com Console)
+-------------------------------------------------------
+1. Execute:
+   python app_polare.py
+2. Uma janela leve se abrirá com os dados da semana calculados e as subtarefas.
+3. Você pode acompanhar a saída linha por linha no console integrado da própria janela.
+4. Clique no botão "INICIAR AUTOMAÇÃO NO POLARE".
+
+
+Forma 3: Injetor Direto no Navegador (Sem Python / 0 MB)
+--------------------------------------------------------
+1. Abra o Polare na tela de cadastro de entregas no seu Google Chrome habitual.
+2. Pressione F12 e clique na aba "Console".
+3. Cole o conteúdo de "injetor_polare.js" e pressione ENTER.
+4. O formulário inteiro será preenchido e as subtarefas adicionadas com log no DevTools.

@@ -1,0 +1,11 @@
+- Atendimento e encaminhamento das demandas recebidas pelo email institucional;
+- GLPI 24190 - Solicitação de customização para lançamento de frequência especial por período;
+- GLPI 24145 - Ajuste para remover pendencia de estudante do integrado por definição do campus Farroupilha;
+- GLPI 24207 - Professor questionando e buscando log de alteração de frequências por suspeitar de alteração indevida por parte de estudantes;
+- Análise para alteração de mais de 20 componentes de estágio cadastrados errados pelo campus Bento. Eram mistos e foram cadastrados como disciplinas;
+- GLPI 24249 - Turmas sumiram de portal docente pq servidor tinha mais de um SIAPE ativos;
+- Organização da customização para atender a necessidade dos cursos semipresenciais e encaminhar para DTI;
+- GLPI 24172 - Ajuste manual via banco de componentes do tipo disciplina para misto no campus Bento;
+- Meet - 2ª Reunião GT Módulo AEE;
+- Meet - Google, aquisição de licenças Gemini;
+- Chat - Atendimenos na semana: 18;

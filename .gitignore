@@ -1,0 +1,23 @@
+# Ambiente e Dependências Python
+__pycache__/
+*.pyc
+perfil_chrome_polare/
+perfil_navegador_polare/
+
+# Arquivos de infraestrutura web do Google AI Studio (NÃO commitar no seu repositório Python)
+node_modules/
+dist/
+src/
+server.ts
+index.html
+package.json
+package-lock.json
+tsconfig.json
+vite.config.ts
+metadata.json
+.env*
+.aistudio/
+.DS_Store
+*.log
+*.lock
+*.lockb
