@@ -1,8 +1,11 @@
-# Ambiente e Dependências Python
+# Arquivos de credenciais e senhas locais (NUNCA commitados no Git)
+config_acesso.json
+credenciais.json
+*.credentials*
+
+# Ambiente Python
 __pycache__/
 *.pyc
-perfil_chrome_polare/
-perfil_navegador_polare/
 
 # Arquivos de infraestrutura web do Google AI Studio (NÃO commitar no seu repositório Python)
 node_modules/

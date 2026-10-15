@@ -1,40 +1,51 @@
-Como Utilizar o Robô Polare (Versão Leve - Selenium)
-======================================================
+Como Utilizar o Robô Polare (Automação End-to-End)
+====================================================
 
-Preparação (Apenas na primeira vez)
------------------------------------
-1. Certifique-se de que o Python e o Google Chrome estão instalados no seu computador.
-2. No seu terminal, instale as dependências leves:
-   python -m pip install -r requirements.txt
+Novidades desta versão:
+- Fluxo 100% automático desde o login até a entrega final!
+- O robô faz o login no SSO, seleciona o vínculo 'bc4d833e-fc44-4662-81e9-9f9c5e8e118c'
+  e navega sozinho até o formulário de cadastro de entregas.
+- Correção do popup de calendário: a janela suspensa de datas é fechada automaticamente.
+- Dados de acesso (usuário e senha) ficam salvos localmente no arquivo 'config_acesso.json'
+  e estão protegidos no .gitignore para nunca irem ao GitHub.
 
-(Ou apenas dê dois cliques em "Robo Polare Selenium.bat", que ele instala sozinho se faltar).
+
+Onde os dados de acesso ficam salvos?
+-------------------------------------
+No arquivo "config_acesso.json", localizado na mesma pasta do script:
+{
+  "usuario": "seu_login",
+  "senha": "sua_senha",
+  "vinculo_id": "bc4d833e-fc44-4662-81e9-9f9c5e8e118c"
+}
+Você pode editar este arquivo a qualquer momento se mudar sua senha ou vínculo.
 
 
-Como Executar (Passo a Passo)
------------------------------
+Forma 1: Dois cliques (Robo Polare Selenium.bat)
+------------------------------------------------
 1. Edite o arquivo "Tarefas da Semana.txt" com as tarefas que deseja cadastrar.
-2. Dê dois cliques no arquivo:
+2. Dê dois cliques em:
    Robo Polare Selenium.bat
-3. O navegador Google Chrome se abrirá na tela inicial do Polare.
-4. Faça seu login com usuário e senha normalmente.
-5. Navegue no sistema até a tela de "Cadastro de entrega" (onde aparecem os campos de Processo, Título e Subtarefas).
-6. Volte à janela preta do terminal e pressione ENTER.
-7. O script validará se a tela está correta e preencherá automaticamente:
-   - Processo: 5438
-   - Atividade: 21127 (Assessoria, Apoio ou Atendimento Técnico)
-   - Título e Assunto: "Tarefas da semana de DD/MM a DD/MM" (Segunda a Sexta)
-   - Prazo / Data Final: Data de hoje
-   - Status: Em execução
-   - Subtarefas: adicionadas linha a linha com log de progresso em tempo real:
-     [1/11] Inserindo: ... ✅ Feito
-     [2/11] Inserindo: ... ✅ Feito
-     FIM! Sucessos: 11 | Falhas: 0
-8. Ao final, o robô pergunta se deseja salvar e adiciona a entrega no Polare!
+3. Na primeira execução (se o config_acesso.json ainda não tiver sua senha),
+   ele pedirá o usuário e senha diretamente no terminal e perguntará se deseja salvar.
+4. O robô fará tudo sozinho:
+   - Clica em 'Logar Com'
+   - Preenche usuário e senha no SSO e clica em Entrar
+   - Seleciona o vínculo (Coord. Registros Acadêmicos)
+   - Navega até Minhas Entregas > Cadastrar entrega
+   - Preenche Processo (5438), Atividade (21127), Título, Assunto, Data Final e Status
+   - Fecha a janelinha do calendário para não sobrepor nada
+   - Insere todas as subtarefas linha a linha com log em tempo real
+   - Pergunta se deseja salvar a entrega!
 
 
-Opção Alternativa: Injetor no Navegador (F12)
----------------------------------------------
-Caso já esteja com o Polare aberto na sua aba do Chrome:
-1. Pressione F12 e clique na aba "Console".
-2. Cole o código de "injetor_polare.js" e pressione ENTER.
-3. O formulário inteiro será preenchido em 1 segundo.
+Forma 2: Interface Desktop (app_polare.py)
+------------------------------------------
+1. Execute:
+   python app_polare.py
+2. Na janela que se abrir, clique no botão superior:
+   "🔑 Definir Usuário / Senha"
+   e informe suas credenciais (ficarão salvas no config_acesso.json).
+3. Clique no botão verde:
+   "🚀 INICIAR AUTOMAÇÃO COMPLETA (LOGIN + LANÇAMENTO)"
+4. Acompanhe a execução completa linha a linha no console integrado da janela.

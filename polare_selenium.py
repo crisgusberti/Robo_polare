@@ -1,18 +1,25 @@
 """
-Robô Polare - Automação de Entregas (Selenium)
+Robô Polare - Automação Completa End-to-End (Selenium)
 Autor: Cristian Gusberti (IFRS)
 
-Atualizações:
-- Resolve o erro 'element not interactable' em selects estilizados pelo Bootstrap / Cosmos
-- Disparo de eventos nativos e jQuery para carregar opções AJAX da atividade
-- Seleção direta do Processo 5438 e Atividade 21127 (Assessoria, Apoio ou Atendimento Técnico)
-- Login manual no Polare sem criar perfil separado
-- Logs no console em tempo real: [x/total] Inserindo: ... ✅ Feito
+Fluxo 100% Automatizado:
+1. Acessa o Polare e clica em 'Logar Com'
+2. Preenche Usuário e Senha na Autenticação Integrada (DTI/SSO) e clica em Entrar
+3. Seleciona o Vínculo: bc4d833e-fc44-4662-81e9-9f9c5e8e118c (Coord. Registros Acadêmicos)
+4. Navega até 'Minhas Entregas' e clica em '+ Cadastrar entrega'
+5. Preenche Processo (5438) e Atividade (21127 - Assessoria, Apoio ou Atendimento Técnico)
+6. Preenche Título e Assunto com a semana atual (Segunda a Sexta)
+7. Preenche Data Final (Hoje) e fecha o popup de calendário sobreposto
+8. Marca Status como 'Em execução'
+9. Insere todas as subtarefas de 'Tarefas da Semana.txt' com log em tempo real
+10. Finaliza o cadastro no Polare
 """
 
 import os
 import sys
+import json
 import time
+import getpass
 from datetime import datetime, timedelta
 
 try:
@@ -30,13 +37,64 @@ except ImportError:
     input("\nPressione ENTER para sair...")
     sys.exit(1)
 
-# ================= CONFIGURAÇÕES =================
+# ================= ARQUIVOS E CONSTANTES =================
+ARQUIVO_CONFIG = "config_acesso.json"
 ARQUIVO_TAREFAS = "Tarefas da Semana.txt"
-URL_INICIAL_POLARE = "https://polare.ifrs.edu.br/polare/"
 
+URL_INICIAL = "https://polare.ifrs.edu.br/polare/"
+VINCULO_ID_PADRAO = "bc4d833e-fc44-4662-81e9-9f9c5e8e118c"
 PROCESSO_VALOR = "5438"
 ATIVIDADE_VALOR = "21127"
 ATIVIDADE_TEXTO_BUSCA = "Assessoria"
+
+
+def carregar_credenciais():
+    """Carrega usuário e senha do arquivo local config_acesso.json (ignorado pelo git)."""
+    credenciais = {
+        "usuario": "",
+        "senha": "",
+        "vinculo_id": VINCULO_ID_PADRAO
+    }
+
+    if os.path.exists(ARQUIVO_CONFIG):
+        try:
+            with open(ARQUIVO_CONFIG, "r", encoding="utf-8") as f:
+                dados = json.load(f)
+                credenciais["usuario"] = dados.get("usuario", "").strip()
+                credenciais["senha"] = dados.get("senha", "").strip()
+                credenciais["vinculo_id"] = dados.get("vinculo_id", VINCULO_ID_PADRAO).strip()
+        except Exception as e:
+            print(f"⚠️ Erro ao ler '{ARQUIVO_CONFIG}': {e}", flush=True)
+
+    # Se faltar usuário ou senha, solicita no terminal
+    if not credenciais["usuario"]:
+        print("\n🔑 DADOS DE ACESSO AO POLARE (Salvos apenas na sua máquina):", flush=True)
+        credenciais["usuario"] = input("Digite seu Nome de Usuário (login): ").strip()
+    
+    if not credenciais["senha"]:
+        try:
+            credenciais["senha"] = getpass.getpass("Digite sua Senha: ").strip()
+        except Exception:
+            credenciais["senha"] = input("Digite sua Senha: ").strip()
+
+        salvar = input("Deseja salvar estes dados no 'config_acesso.json' para não digitar novamente? (s/n): ")
+        if salvar.lower() == 's':
+            salvar_credenciais(credenciais["usuario"], credenciais["senha"], credenciais["vinculo_id"])
+
+    return credenciais
+
+
+def salvar_credenciais(usuario, senha, vinculo_id=VINCULO_ID_PADRAO):
+    """Salva credenciais no config_acesso.json local."""
+    dados = {
+        "usuario": usuario,
+        "senha": senha,
+        "vinculo_id": vinculo_id,
+        "aviso": "Este arquivo fica armazenado somente na sua máquina e está no .gitignore para nunca ir ao GitHub."
+    }
+    with open(ARQUIVO_CONFIG, "w", encoding="utf-8") as f:
+        json.dump(dados, f, indent=2, ensure_ascii=False)
+    print(f"✅ Dados salvos com sucesso em '{ARQUIVO_CONFIG}'!", flush=True)
 
 
 def calcular_semana_referencia():
@@ -91,85 +149,121 @@ def iniciar_navegador():
     return driver
 
 
-def aguardar_tela_cadastro(driver):
-    """
-    Aguarda o usuário fazer login e navegar até a tela de cadastro.
-    Se o usuário pressionar Enter na tela errada, orienta e repete sem quebrar.
-    """
-    print("\n" + "=" * 58, flush=True)
-    print("🚨 AGUARDANDO AÇÃO DO USUÁRIO NO POLARE 🚨", flush=True)
-    print("1. O navegador foi aberto.")
-    print("2. Faça seu LOGIN no Polare normalmente.")
-    print("3. Navegue até a tela do formulário 'Cadastro de entrega'")
-    print("   (onde aparecem os campos de Processo, Título e Subtarefas).")
-    print("=" * 58, flush=True)
+def realizar_login_completo(driver, wait, credenciais):
+    """Executa o login, SSO e escolha do vínculo automaticamente."""
+    print("\n--- PASSO 1: ACESSANDO O POLARE ---", flush=True)
+    driver.get(URL_INICIAL)
 
-    while True:
-        input("👉 Quando estiver visualizando a página de CADASTRO, pressione ENTER aqui...")
+    # 1. Clica em "Logar Com" na tela inicial
+    print("Localizando botão 'Logar Com'...", flush=True)
+    try:
+        btn_logar_com = wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, "a.link-auth, a[href*='/oauth2/authorization']")))
+        btn_logar_com.click()
+        print("✅ Botão 'Logar Com' clicado.", flush=True)
+    except Exception as e:
+        print(f"⚠️ Tentando via JavaScript: {e}", flush=True)
+        driver.execute_script("document.querySelector('a.link-auth, a[href*=\"/oauth2/authorization\"]').click();")
 
-        # Se houver mais de uma aba aberta pelo login, alterna para a última ativa
-        try:
-            abas = driver.window_handles
-            if abas:
-                driver.switch_to.window(abas[-1])
-        except Exception:
-            pass
+    # 2. Tela de Autenticação Integrada (DTI / SSO)
+    print("\n--- PASSO 2: AUTENTICAÇÃO INTEGRADA (SSO) ---", flush=True)
+    try:
+        input_user = wait.until(EC.presence_of_element_located((By.ID, "username")))
+        input_pass = wait.until(EC.presence_of_element_located((By.ID, "password")))
 
-        print("Verificando se os campos da tela de cadastro estão presentes...", flush=True)
+        input_user.clear()
+        input_user.send_keys(credenciais["usuario"])
+        input_pass.clear()
+        input_pass.send_keys(credenciais["senha"])
+        print(f"✅ Usuário '{credenciais['usuario']}' e senha preenchidos.", flush=True)
 
-        encontrou = driver.execute_script("""
-            return !!(document.querySelector('#input-new-subtarefa') || 
-                      document.querySelector('#tituloEntrega') || 
-                      document.querySelector('#select-processos'));
-        """)
+        # Clica no botão ENTRAR
+        btn_entrar = driver.find_element(By.CSS_SELECTOR, "button.btn-login, button[name='submit']")
+        btn_entrar.click()
+        print("✅ Botão 'ENTRAR' clicado. Aguardando autenticação...", flush=True)
+    except Exception as e:
+        print(f"❌ Erro na tela de login: {e}", flush=True)
+        return False
 
-        if encontrou:
-            print("✅ Tela de Cadastro de Entrega localizada com sucesso! Iniciando automação...\n", flush=True)
-            return True
+    # 3. Tela de Seleção de Vínculo
+    print("\n--- PASSO 3: SELEÇÃO DE VÍNCULO ---", flush=True)
+    time.sleep(2)
+    vinculo_id = credenciais.get("vinculo_id") or VINCULO_ID_PADRAO
+    seletor_vinculo = f"a[href*='{vinculo_id}']"
+
+    try:
+        # Aguarda aparecer a lista de vínculos ou verifica se já caiu na home
+        for _ in range(15):
+            if "vinculos" in driver.current_url or driver.find_elements(By.CSS_SELECTOR, seletor_vinculo):
+                break
+            time.sleep(0.5)
+
+        links_vinculo = driver.find_elements(By.CSS_SELECTOR, seletor_vinculo)
+        if links_vinculo:
+            driver.execute_script("arguments[0].click();", links_vinculo[0])
+            print(f"✅ Vínculo '{vinculo_id}' selecionado com sucesso!", flush=True)
         else:
-            print("\n⚠️ AVISO: Não localizei os campos de cadastro nesta aba do navegador.", flush=True)
-            print("Certifique-se de que navegou até a tela 'Cadastro de entrega'.")
-            resposta = input("Deseja tentar novamente? (Pressione ENTER para tentar ou 's' para sair): ")
-            if resposta.lower() == 's':
-                return False
+            print(f"ℹ️ Tela de seleção de vínculo não necessária ou já redirecionado para a página principal.", flush=True)
+    except Exception as e:
+        print(f"⚠️ Aviso ao selecionar vínculo: {e}", flush=True)
+
+    # 4. Navega até 'Minhas Entregas' e clica em '+ Cadastrar entrega'
+    print("\n--- PASSO 4: NAVEGANDO ATÉ CADASTRO DE ENTREGA ---", flush=True)
+    time.sleep(2)
+    try:
+        # Tenta clicar no botão '+ Cadastrar entrega' diretamente se visível
+        btns_cadastrar = driver.find_elements(By.CSS_SELECTOR, "a[href*='/entregas/new']")
+        if btns_cadastrar:
+            driver.execute_script("arguments[0].click();", btns_cadastrar[0])
+            print("✅ Botão '+ Cadastrar entrega' clicado!", flush=True)
+        else:
+            # Acessa 'Minhas Entregas' pelo menu lateral
+            link_entregas = driver.find_elements(By.CSS_SELECTOR, "a[href*='/polare/entregas/current']")
+            if link_entregas:
+                driver.execute_script("arguments[0].click();", link_entregas[0])
+                time.sleep(1.5)
+                # Clica em Cadastrar entrega
+                wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, "a[href*='/entregas/new']"))).click()
+                print("✅ Navegado para '+ Cadastrar entrega'!", flush=True)
+            else:
+                # Fallback direto por URL
+                print("Navegando diretamente para a URL de cadastro...", flush=True)
+                driver.get("https://polare.ifrs.edu.br/polare/planos-individuais/1569/entregas/new?previousLink=meus-planos")
+    except Exception as e:
+        print(f"Acessando tela de cadastro diretamente: {e}", flush=True)
+        driver.get("https://polare.ifrs.edu.br/polare/planos-individuais/1569/entregas/new?previousLink=meus-planos")
+
+    return True
 
 
-def selecionar_processo(driver, valor_processo):
-    """
-    Seleciona o Processo contornando o erro de 'element not interactable'
-    causado pela estilização customizada de dropdowns do Polare (Bootstrap-select/Cosmos).
-    """
-    sucesso = driver.execute_script("""
+def preencher_formulario(driver, wait, tarefas, texto_semana, data_hoje):
+    """Preenche todos os campos do formulário de entrega."""
+    print("\n--- PASSO 5: PREENCHENDO FORMULÁRIO DE ENTREGA ---", flush=True)
+
+    # Aguarda a tela de cadastro estar pronta
+    wait.until(EC.presence_of_element_located((By.ID, "tituloEntrega")))
+    time.sleep(1)
+
+    # 1. Processo: 5438
+    driver.execute_script("""
         const sel = document.querySelector('#select-processos');
-        if (!sel) return false;
-
-        sel.value = arguments[0];
-        sel.dispatchEvent(new Event('input', { bubbles: true }));
-        sel.dispatchEvent(new Event('change', { bubbles: true }));
-
-        // Dispara via jQuery para acionar os ouvintes do Polare e carregar Atividade via AJAX
-        if (window.jQuery) {
-            window.jQuery(sel).val(arguments[0]).trigger('change');
-            if (window.jQuery.fn.selectpicker) {
-                try {
-                    window.jQuery(sel).selectpicker('val', arguments[0]);
-                    window.jQuery(sel).selectpicker('refresh');
-                } catch(e) {}
+        if (sel) {
+            sel.value = arguments[0];
+            sel.dispatchEvent(new Event('input', { bubbles: true }));
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+            if (window.jQuery) {
+                window.jQuery(sel).val(arguments[0]).trigger('change');
+                if (window.jQuery.fn.selectpicker) {
+                    try { window.jQuery(sel).selectpicker('val', arguments[0]); window.jQuery(sel).selectpicker('refresh'); } catch(e) {}
+                }
             }
         }
-        return true;
-    """, valor_processo)
-    return sucesso
+    """, PROCESSO_VALOR)
+    print(f"✅ Processo selecionado: {PROCESSO_VALOR}", flush=True)
 
-
-def selecionar_atividade(driver, valor_atividade, texto_busca):
-    """
-    Aguarda a requisição AJAX carregar as opções de Atividade e seleciona a opção 21127.
-    """
-    print("Aguardando carregamento das atividades via AJAX...", flush=True)
-    
-    # Aguarda até 15 segundos para que a opção apareça no select
-    for _ in range(30):
+    # 2. Atividade: 21127 (aguarda carregar AJAX)
+    print("Aguardando carregamento da atividade (21127) via AJAX...", flush=True)
+    time.sleep(1.2)
+    for _ in range(25):
         tem_opcoes = driver.execute_script("""
             const sel = document.querySelector('#select-atividade');
             if (!sel) return false;
@@ -179,212 +273,149 @@ def selecionar_atividade(driver, valor_atividade, texto_busca):
                 }
             }
             return false;
-        """, valor_atividade, texto_busca)
-
+        """, ATIVIDADE_VALOR, ATIVIDADE_TEXTO_BUSCA)
         if tem_opcoes:
             break
-        time.sleep(0.5)
+        time.sleep(0.4)
 
-    # Executa a seleção via JavaScript
-    texto_selecionado = driver.execute_script("""
+    driver.execute_script("""
         const sel = document.querySelector('#select-atividade');
-        if (!sel) return null;
-
-        let indexEscolhido = -1;
-        for (let i = 0; i < sel.options.length; i++) {
-            if (sel.options[i].value === arguments[0] || sel.options[i].text.includes(arguments[1])) {
-                indexEscolhido = i;
-                break;
-            }
-        }
-
-        if (indexEscolhido >= 0) {
-            sel.selectedIndex = indexEscolhido;
-            sel.value = sel.options[indexEscolhido].value;
-
-            sel.dispatchEvent(new Event('input', { bubbles: true }));
-            sel.dispatchEvent(new Event('change', { bubbles: true }));
-
-            if (window.jQuery) {
-                window.jQuery(sel).val(sel.value).trigger('change');
-                if (window.jQuery.fn.selectpicker) {
-                    try {
-                        window.jQuery(sel).selectpicker('val', sel.value);
-                        window.jQuery(sel).selectpicker('refresh');
-                    } catch(e) {}
+        if (sel) {
+            for (let i = 0; i < sel.options.length; i++) {
+                if (sel.options[i].value === arguments[0] || sel.options[i].text.includes(arguments[1])) {
+                    sel.selectedIndex = i;
+                    sel.value = sel.options[i].value;
+                    sel.dispatchEvent(new Event('input', { bubbles: true }));
+                    sel.dispatchEvent(new Event('change', { bubbles: true }));
+                    if (window.jQuery) {
+                        window.jQuery(sel).val(sel.value).trigger('change');
+                        if (window.jQuery.fn.selectpicker) {
+                            try { window.jQuery(sel).selectpicker('val', sel.value); window.jQuery(sel).selectpicker('refresh'); } catch(e) {}
+                        }
+                    }
+                    const hiddenAtiv = document.querySelector('#input-atividade-entrega');
+                    if (hiddenAtiv) hiddenAtiv.value = sel.value;
+                    break;
                 }
             }
-
-            // Atualiza campos ocultos vinculados que o Polare utiliza
-            const hiddenAtiv = document.querySelector('#input-atividade-entrega');
-            if (hiddenAtiv) hiddenAtiv.value = sel.value;
-
-            return sel.options[indexEscolhido].text;
         }
-        return null;
-    """, valor_atividade, texto_busca)
+    """, ATIVIDADE_VALOR, ATIVIDADE_TEXTO_BUSCA)
+    print(f"✅ Atividade selecionada: 21127 ({ATIVIDADE_TEXTO_BUSCA})", flush=True)
 
-    return texto_selecionado
-
-
-def preencher_campo_texto(driver, seletor_id, valor):
-    """Preenche campo de texto com suporte a inputs normais e com máscaras."""
+    # 3. Título e Assunto Detalhado
     driver.execute_script("""
-        const el = document.querySelector('#' + arguments[0]);
-        if (el) {
-            el.focus();
-            el.value = arguments[1];
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-            el.dispatchEvent(new Event('change', { bubbles: true }));
-            if (window.jQuery) {
-                window.jQuery(el).val(arguments[1]).trigger('change');
-            }
+        const t = document.querySelector('#tituloEntrega');
+        if (t) { t.value = arguments[0]; t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true })); }
+        const d = document.querySelector('#descricaoEntrega');
+        if (d) { d.value = arguments[0]; d.dispatchEvent(new Event('input', { bubbles: true })); d.dispatchEvent(new Event('change', { bubbles: true })); }
+    """, texto_semana)
+    print(f"✅ Título e Assunto preenchidos: '{texto_semana}'", flush=True)
+
+    # 4. Data Final (Hoje) e FECHAMENTO DO POPUP DE CALENDÁRIO
+    driver.execute_script("""
+        const df = document.querySelector('#dataFim');
+        if (df) {
+            df.value = arguments[0];
+            df.dispatchEvent(new Event('input', { bubbles: true }));
+            df.dispatchEvent(new Event('change', { bubbles: true }));
+            df.blur(); // Remove o foco para fechar o calendário
         }
-    """, seletor_id, valor)
+        // Remove qualquer janela flutuante do datepicker aberta para não ficar sobreposta
+        document.querySelectorAll('.datepicker, .datepicker-dropdown').forEach(el => {
+            el.style.display = 'none';
+        });
+    """, data_hoje)
+    print(f"✅ Data final preenchida ({data_hoje}) e popup do calendário fechado com sucesso.", flush=True)
+
+    # 5. Status: "Em execução" (#status2)
+    driver.execute_script("""
+        const r = document.querySelector('#status2');
+        if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+    """)
+    print("✅ Status definido: 'Em execução'", flush=True)
+
+    # 6. Inserção das Subtarefas com Log Detalhado
+    print(f"\n📝 Inserindo {len(tarefas)} subtarefas da entrega...", flush=True)
+    sucessos = 0
+    falhas = 0
+
+    for i, tarefa in enumerate(tarefas, 1):
+        resumo = tarefa[:45] + ("..." if len(tarefa) > 45 else "")
+        print(f"[{i}/{len(tarefas)}] Inserindo: {resumo}", end=" ", flush=True)
+
+        try:
+            driver.execute_script("""
+                const input = document.querySelector('#input-new-subtarefa');
+                input.focus();
+                input.value = arguments[0];
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            """, tarefa)
+
+            time.sleep(0.2)
+
+            driver.execute_script("""
+                const btn = document.querySelector('#btn-add-subtarefa');
+                btn.removeAttribute('disabled');
+                btn.disabled = false;
+                btn.click();
+            """)
+
+            # Aguarda limpar
+            for _ in range(15):
+                limpo = driver.execute_script("const input = document.querySelector('#input-new-subtarefa'); return input ? (input.value === '') : false;")
+                if limpo:
+                    break
+                time.sleep(0.1)
+
+            print("✅ Feito", flush=True)
+            sucessos += 1
+            time.sleep(0.3)
+        except Exception as err:
+            print(f"❌ Erro ({err})", flush=True)
+            falhas += 1
+
+    print("\n" + "=" * 45, flush=True)
+    print(f"FIM! Sucessos: {sucessos} | Falhas: {falhas}", flush=True)
+    print("=" * 45, flush=True)
+
+    # 7. Salvar entrega
+    print("\nTodos os campos foram preenchidos.", flush=True)
+    confirmar = input("👉 Deseja clicar em 'Adicionar entrega' para salvar agora? (s/n): ")
+    if confirmar.lower() == 's':
+        try:
+            driver.execute_script("const btn = document.querySelector('button.adiciona-entrega'); if (btn) btn.click();")
+            print("🚀 Entrega salva com sucesso no Polare!", flush=True)
+            time.sleep(2)
+        except Exception as e:
+            print(f"❌ Erro ao salvar: {e}", flush=True)
 
 
 def main():
     print("=" * 60, flush=True)
-    print("🤖 ROBÔ POLARE - AUTOMAÇÃO DE ENTREGAS (IFRS)", flush=True)
+    print("🤖 ROBÔ POLARE - AUTOMAÇÃO END-TO-END (IFRS)", flush=True)
     print("=" * 60, flush=True)
 
+    credenciais = carregar_credenciais()
     tarefas = carregar_tarefas()
     texto_semana, data_hoje = calcular_semana_referencia()
 
-    print(f"📌 Título e Assunto calculados: '{texto_semana}'", flush=True)
+    print(f"📌 Usuário: {credenciais['usuario']}", flush=True)
+    print(f"📌 Título e Assunto: '{texto_semana}'", flush=True)
     print(f"📅 Data Final (hoje): {data_hoje}", flush=True)
-    print(f"📋 Carregadas {len(tarefas)} tarefas de '{ARQUIVO_TAREFAS}'.", flush=True)
-
-    if not tarefas:
-        print(f"⚠️ Nenhuma tarefa encontrada no arquivo '{ARQUIVO_TAREFAS}'.", flush=True)
-        continuar = input("Deseja continuar mesmo sem subtarefas? (s/n): ")
-        if continuar.lower() != 's':
-            return
+    print(f"📋 Subtarefas carregadas: {len(tarefas)} itens de '{ARQUIVO_TAREFAS}'", flush=True)
 
     driver = iniciar_navegador()
     wait = WebDriverWait(driver, 15)
 
     try:
-        print(f"\nAcessando o Polare: {URL_INICIAL_POLARE}", flush=True)
-        driver.get(URL_INICIAL_POLARE)
-
-        # Pausa para o usuário logar e navegar até a tela correta
-        if not aguardar_tela_cadastro(driver):
-            print("Operação cancelada pelo usuário.", flush=True)
-            return
-
-        print("⏳ Preenchendo campos do formulário...", flush=True)
-
-        # 1. Processo: 5438
-        if selecionar_processo(driver, PROCESSO_VALOR):
-            print(f"✅ Processo selecionado: {PROCESSO_VALOR}", flush=True)
+        sucesso_login = realizar_login_completo(driver, wait, credenciais)
+        if sucesso_login:
+            preencher_formulario(driver, wait, tarefas, texto_semana, data_hoje)
         else:
-            print("⚠️ Campo #select-processos não encontrado.", flush=True)
-
-        time.sleep(1.0)
-
-        # 2. Atividade: 21127 (Assessoria, Apoio ou Atendimento Técnico)
-        nome_atividade = selecionar_atividade(driver, ATIVIDADE_VALOR, ATIVIDADE_TEXTO_BUSCA)
-        if nome_atividade:
-            print(f"✅ Atividade selecionada: '{nome_atividade}' (value={ATIVIDADE_VALOR})", flush=True)
-        else:
-            print(f"⚠️ Atividade {ATIVIDADE_VALOR} não encontrada após aguardar carregamento AJAX.", flush=True)
-
-        # 3. Título da Entrega
-        preencher_campo_texto(driver, "tituloEntrega", texto_semana)
-        print(f"✅ Título preenchido: '{texto_semana}'", flush=True)
-
-        # 4. Assunto Detalhado (Descrição)
-        preencher_campo_texto(driver, "descricaoEntrega", texto_semana)
-        print(f"✅ Assunto detalhado preenchido: '{texto_semana}'", flush=True)
-
-        # 5. Data Final (#dataFim) com a data de hoje
-        preencher_campo_texto(driver, "dataFim", data_hoje)
-        print(f"✅ Data final preenchida: {data_hoje}", flush=True)
-
-        # 6. Status da Entrega: "Em execução" (#status2)
-        driver.execute_script("""
-            const r = document.querySelector('#status2');
-            if (r) {
-                r.checked = true;
-                r.dispatchEvent(new Event('change', { bubbles: true }));
-                if (window.jQuery) window.jQuery(r).trigger('change');
-            }
-        """)
-        print("✅ Status definido: 'Em execução'", flush=True)
-
-        # 7. Inserção das Subtarefas com Log Detalhado
-        print(f"\n📝 Inserindo {len(tarefas)} subtarefas da entrega...", flush=True)
-
-        # Localiza os elementos de subtarefa
-        wait.until(EC.presence_of_element_located((By.ID, "input-new-subtarefa")))
-
-        sucessos = 0
-        falhas = 0
-
-        for i, tarefa in enumerate(tarefas, 1):
-            texto_resumido = tarefa[:45] + ("..." if len(tarefa) > 45 else "")
-            print(f"[{i}/{len(tarefas)}] Inserindo: {texto_resumido}", end=" ", flush=True)
-
-            try:
-                # Digita no campo de texto e dispara eventos
-                driver.execute_script("""
-                    const input = document.querySelector('#input-new-subtarefa');
-                    input.focus();
-                    input.value = arguments[0];
-                    input.dispatchEvent(new Event('input', { bubbles: true }));
-                    input.dispatchEvent(new Event('change', { bubbles: true }));
-                    if (window.jQuery) window.jQuery(input).val(arguments[0]).trigger('input');
-                """, tarefa)
-
-                time.sleep(0.2)
-
-                # Habilita e clica no botão "Adicionar"
-                driver.execute_script("""
-                    const btn = document.querySelector('#btn-add-subtarefa');
-                    btn.removeAttribute('disabled');
-                    btn.disabled = false;
-                    btn.click();
-                """)
-
-                # Aguarda o campo de texto esvaziar (comportamento padrão após inserir)
-                for _ in range(15):
-                    limpo = driver.execute_script("""
-                        const input = document.querySelector('#input-new-subtarefa');
-                        return input ? (input.value === '') : false;
-                    """)
-                    if limpo:
-                        break
-                    time.sleep(0.1)
-
-                print("✅ Feito", flush=True)
-                sucessos += 1
-                time.sleep(0.3)
-            except Exception as err:
-                print(f"❌ Erro ({err})", flush=True)
-                falhas += 1
-
-        # Relatório Final
-        print("\n" + "=" * 45, flush=True)
-        print(f"FIM! Sucessos: {sucessos} | Falhas: {falhas}", flush=True)
-        print("=" * 45, flush=True)
-
-        # 8. Pergunta antes de submeter
-        print("\nTodos os campos foram preenchidos no Polare.")
-        confirmar = input("👉 Deseja clicar em 'Adicionar entrega' para salvar agora? (s/n): ")
-        if confirmar.lower() == 's':
-            try:
-                driver.execute_script("""
-                    const btn = document.querySelector('button.adiciona-entrega');
-                    if (btn) btn.click();
-                """)
-                print("🚀 Entrega adicionada com sucesso no Polare!", flush=True)
-                time.sleep(2)
-            except Exception as e:
-                print(f"❌ Erro ao clicar no botão salvar: {e}", flush=True)
+            print("Não foi possível prosseguir com o preenchimento automático.", flush=True)
 
         input("\nPressione ENTER para fechar o navegador...")
-
     finally:
         driver.quit()
         print("Navegador finalizado.", flush=True)

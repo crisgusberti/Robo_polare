@@ -1,6 +1,6 @@
-# 🤖 Robô Polare - Automação IFRS
+# 🤖 Robô Polare - Automação End-to-End (IFRS)
 
-Automação leve desenvolvida para preenchimento e lançamento semanal de entregas e subtarefas no sistema **Polare** (IFRS).
+Automação completa e leve desenvolvida para realizar o fluxo de ponta a ponta: login no SSO, seleção de vínculo, navegação, preenchimento e lançamento semanal de entregas e subtarefas no sistema **Polare** (IFRS).
 
 ---
 
@@ -8,31 +8,40 @@ Automação leve desenvolvida para preenchimento e lançamento semanal de entreg
 
 | Arquivo | Descrição |
 | :--- | :--- |
-| **`polare_selenium.py`** | Script de automação principal em Python usando Selenium (login direto no Chrome, sem salvar perfil de sessão). |
-| **`app_polare.py`** | Aplicação Desktop gráfica em Tkinter com terminal de logs em tempo real integrado. |
+| **`polare_selenium.py`** | Script de automação completo em Python usando Selenium (executa login, vínculo, formulário e subtarefas). |
+| **`app_polare.py`** | Aplicação Desktop gráfica em Tkinter com botão para configurar usuário/senha e terminal de logs em tempo real. |
 | **`Robo Polare Selenium.bat`** | Script batch para execução no Windows com dois cliques (instala dependências automaticamente). |
 | **`Tarefas da Semana.txt`** | Lista das tarefas e entregas semanais lidas linha a linha pelo robô. |
-| **`injetor_polare.js`** | Injetor JavaScript para colar no console do Chrome (`F12`) sem precisar de Python. |
 | **`requirements.txt`** | Dependências leves (`selenium` e `webdriver-manager`). |
-| **`Como Utilizar.txt`** | Manual de uso e detalhes de execução. |
+| **`Como Utilizar.txt`** | Manual de uso e detalhes do passo a passo. |
 
 ---
 
-## ⚙️ Regras de Preenchimento Automático do Polare
+## ⚙️ Fluxo de Automação End-to-End
 
-1. **Processo**: Seleciona automaticamente o processo `5438` (*Coordenação, supervisão, análise e registro de ações referentes à emissão de documentação de certificação e diplomação...*).
-2. **Atividade**: Seleciona a opção `21127` (*Assessoria, Apoio ou Atendimento Técnico*).
-3. **Título da Entrega**: `"Tarefas da semana de DD/MM a DD/MM"` (calcula automaticamente a segunda e sexta-feira da semana).
-4. **Assunto Detalhado**: `"Tarefas da semana de DD/MM a DD/MM"` (idêntico ao título).
-5. **Prazo (Data Final)**: Preenchida com a data de hoje (`DD/MM/AAAA`).
-6. **Status da Entrega**: Marcado como `Em execução` (`#status2`).
-7. **Subtarefas com Log Detalhado**: Lidas linha por linha do `Tarefas da Semana.txt`, mostrando o progresso em tempo real no console:
-   ```text
-   [1/11] Inserindo: Atendimento e encaminhamento... ✅ Feito
-   [2/11] Inserindo: GLPI 24190 - Solicitação de customização... ✅ Feito
-   ...
-   FIM! Sucessos: 11 | Falhas: 0
-   ```
+1. **Acesso e Autenticação**:
+   - Acessa a tela inicial do Polare e clica em **"Logar Com"**.
+   - Preenche **Usuário** e **Senha** na tela de Autenticação Integrada (DTI/SSO) e clica em **"ENTRAR"**.
+2. **Seleção de Vínculo**:
+   - Seleciona automaticamente o vínculo `bc4d833e-fc44-4662-81e9-9f9c5e8e118c` (*Coord. de Registros Acadêmicos - Reitoria*).
+3. **Navegação**:
+   - Navega até **Minhas Entregas** e clica em **"+ Cadastrar entrega"**.
+4. **Preenchimento dos Campos**:
+   - **Processo**: Seleciona a opção `5438`.
+   - **Atividade**: Seleciona a opção `21127` (*Assessoria, Apoio ou Atendimento Técnico*).
+   - **Título e Assunto Detalhado**: `"Tarefas da semana de DD/MM a DD/MM"` (calculado automaticamente de segunda a sexta).
+   - **Prazo (Data Final)**: Preenchido com a data de hoje e o popup de calendário é fechado automaticamente para não sobrepor a tela.
+   - **Status**: Marcado como `Em execução` (`#status2`).
+   - **Subtarefas**: Inseridas uma a uma do arquivo `Tarefas da Semana.txt` com log em tempo real.
+5. **Finalização**:
+   - O robô submete o formulário com o botão **"Adicionar entrega"**.
+
+---
+
+## 🔒 Segurança de Senha e Git
+
+O seu usuário e senha ficam armazenados **apenas no seu computador** no arquivo local **`config_acesso.json`**. 
+O arquivo `.gitignore` foi configurado para ignorar `config_acesso.json`, garantindo que suas credenciais **nunca** sejam enviadas ao GitHub.
 
 ---
 
@@ -41,13 +50,9 @@ Automação leve desenvolvida para preenchimento e lançamento semanal de entreg
 ### Opção 1: Dois cliques (Recomendado)
 Dê dois cliques no arquivo **`Robo Polare Selenium.bat`**.
 
-### Opção 2: Interface Gráfica com Console Integrado
+### Opção 2: Interface Gráfica Desktop
 Execute no terminal:
 ```bash
 python app_polare.py
 ```
-
-### Opção 3: Direto no Navegador (0 MB)
-1. Abra o Polare no Chrome na tela de cadastro de entrega.
-2. Pressione `F12` > aba **Console**.
-3. Cole o conteúdo de `injetor_polare.js` e pressione `Enter`.
+*(Clique em "🔑 Definir Usuário / Senha" para informar seus dados uma única vez).*
