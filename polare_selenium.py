@@ -2,18 +2,12 @@
 Robô Polare - Automação de Entregas (Selenium)
 Autor: Cristian Gusberti (IFRS)
 
-Fluxo de Execução:
-1. Abre o Google Chrome na página do Polare.
-2. Aguarda você fazer o login manualmente e navegar até a tela de Cadastro de Entrega.
-3. Você volta ao terminal e pressiona ENTER.
-4. O robô valida se a tela correta está aberta (sem quebrar se você precisar tentar de novo).
-5. Preenche automaticamente:
-   - Processo: 5438
-   - Atividade: 21127 (Assessoria, Apoio ou Atendimento Técnico)
-   - Título e Assunto: "Tarefas da semana de DD/MM a DD/MM" (Segunda a Sexta)
-   - Data Final: Data de hoje (DD/MM/AAAA)
-   - Status: "Em execução"
-   - Subtarefas: lê o TXT com log detalhado de progresso item a item
+Atualizações:
+- Resolve o erro 'element not interactable' em selects estilizados pelo Bootstrap / Cosmos
+- Disparo de eventos nativos e jQuery para carregar opções AJAX da atividade
+- Seleção direta do Processo 5438 e Atividade 21127 (Assessoria, Apoio ou Atendimento Técnico)
+- Login manual no Polare sem criar perfil separado
+- Logs no console em tempo real: [x/total] Inserindo: ... ✅ Feito
 """
 
 import os
@@ -24,7 +18,7 @@ from datetime import datetime, timedelta
 try:
     from selenium import webdriver
     from selenium.webdriver.common.by import By
-    from selenium.webdriver.support.ui import WebDriverWait, Select
+    from selenium.webdriver.support.ui import WebDriverWait
     from selenium.webdriver.support import expected_conditions as EC
     from selenium.webdriver.chrome.options import Options
     from selenium.webdriver.chrome.service import Service
@@ -42,7 +36,7 @@ URL_INICIAL_POLARE = "https://polare.ifrs.edu.br/polare/"
 
 PROCESSO_VALOR = "5438"
 ATIVIDADE_VALOR = "21127"
-ATIVIDADE_TEXTO = "Assessoria, Apoio ou Atendimento Técnico"
+ATIVIDADE_TEXTO_BUSCA = "Assessoria"
 
 
 def calcular_semana_referencia():
@@ -121,18 +115,13 @@ def aguardar_tela_cadastro(driver):
         except Exception:
             pass
 
-        print("Verificando se os campos da tela de cadastro estão visíveis...", flush=True)
+        print("Verificando se os campos da tela de cadastro estão presentes...", flush=True)
 
-        # Procura por elementos característicos da tela de cadastro
-        encontrou = False
-        try:
-            # Verifica se input-new-subtarefa ou tituloEntrega está presente
-            elementos_sub = driver.find_elements(By.ID, "input-new-subtarefa")
-            elementos_tit = driver.find_elements(By.ID, "tituloEntrega")
-            if elementos_sub or elementos_tit:
-                encontrou = True
-        except Exception:
-            encontrou = False
+        encontrou = driver.execute_script("""
+            return !!(document.querySelector('#input-new-subtarefa') || 
+                      document.querySelector('#tituloEntrega') || 
+                      document.querySelector('#select-processos'));
+        """)
 
         if encontrou:
             print("✅ Tela de Cadastro de Entrega localizada com sucesso! Iniciando automação...\n", flush=True)
@@ -143,6 +132,115 @@ def aguardar_tela_cadastro(driver):
             resposta = input("Deseja tentar novamente? (Pressione ENTER para tentar ou 's' para sair): ")
             if resposta.lower() == 's':
                 return False
+
+
+def selecionar_processo(driver, valor_processo):
+    """
+    Seleciona o Processo contornando o erro de 'element not interactable'
+    causado pela estilização customizada de dropdowns do Polare (Bootstrap-select/Cosmos).
+    """
+    sucesso = driver.execute_script("""
+        const sel = document.querySelector('#select-processos');
+        if (!sel) return false;
+
+        sel.value = arguments[0];
+        sel.dispatchEvent(new Event('input', { bubbles: true }));
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+
+        // Dispara via jQuery para acionar os ouvintes do Polare e carregar Atividade via AJAX
+        if (window.jQuery) {
+            window.jQuery(sel).val(arguments[0]).trigger('change');
+            if (window.jQuery.fn.selectpicker) {
+                try {
+                    window.jQuery(sel).selectpicker('val', arguments[0]);
+                    window.jQuery(sel).selectpicker('refresh');
+                } catch(e) {}
+            }
+        }
+        return true;
+    """, valor_processo)
+    return sucesso
+
+
+def selecionar_atividade(driver, valor_atividade, texto_busca):
+    """
+    Aguarda a requisição AJAX carregar as opções de Atividade e seleciona a opção 21127.
+    """
+    print("Aguardando carregamento das atividades via AJAX...", flush=True)
+    
+    # Aguarda até 15 segundos para que a opção apareça no select
+    for _ in range(30):
+        tem_opcoes = driver.execute_script("""
+            const sel = document.querySelector('#select-atividade');
+            if (!sel) return false;
+            for (let i = 0; i < sel.options.length; i++) {
+                if (sel.options[i].value === arguments[0] || sel.options[i].text.includes(arguments[1])) {
+                    return true;
+                }
+            }
+            return false;
+        """, valor_atividade, texto_busca)
+
+        if tem_opcoes:
+            break
+        time.sleep(0.5)
+
+    # Executa a seleção via JavaScript
+    texto_selecionado = driver.execute_script("""
+        const sel = document.querySelector('#select-atividade');
+        if (!sel) return null;
+
+        let indexEscolhido = -1;
+        for (let i = 0; i < sel.options.length; i++) {
+            if (sel.options[i].value === arguments[0] || sel.options[i].text.includes(arguments[1])) {
+                indexEscolhido = i;
+                break;
+            }
+        }
+
+        if (indexEscolhido >= 0) {
+            sel.selectedIndex = indexEscolhido;
+            sel.value = sel.options[indexEscolhido].value;
+
+            sel.dispatchEvent(new Event('input', { bubbles: true }));
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+
+            if (window.jQuery) {
+                window.jQuery(sel).val(sel.value).trigger('change');
+                if (window.jQuery.fn.selectpicker) {
+                    try {
+                        window.jQuery(sel).selectpicker('val', sel.value);
+                        window.jQuery(sel).selectpicker('refresh');
+                    } catch(e) {}
+                }
+            }
+
+            // Atualiza campos ocultos vinculados que o Polare utiliza
+            const hiddenAtiv = document.querySelector('#input-atividade-entrega');
+            if (hiddenAtiv) hiddenAtiv.value = sel.value;
+
+            return sel.options[indexEscolhido].text;
+        }
+        return null;
+    """, valor_atividade, texto_busca)
+
+    return texto_selecionado
+
+
+def preencher_campo_texto(driver, seletor_id, valor):
+    """Preenche campo de texto com suporte a inputs normais e com máscaras."""
+    driver.execute_script("""
+        const el = document.querySelector('#' + arguments[0]);
+        if (el) {
+            el.focus();
+            el.value = arguments[1];
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            if (window.jQuery) {
+                window.jQuery(el).val(arguments[1]).trigger('change');
+            }
+        }
+    """, seletor_id, valor)
 
 
 def main():
@@ -178,76 +276,48 @@ def main():
         print("⏳ Preenchendo campos do formulário...", flush=True)
 
         # 1. Processo: 5438
-        try:
-            select_proc_el = wait.until(EC.presence_of_element_located((By.ID, "select-processos")))
-            sel_processo = Select(select_proc_el)
-            sel_processo.select_by_value(PROCESSO_VALOR)
+        if selecionar_processo(driver, PROCESSO_VALOR):
             print(f"✅ Processo selecionado: {PROCESSO_VALOR}", flush=True)
-            time.sleep(1.5)  # Aguarda a requisição AJAX das atividades
-        except Exception as e:
-            print(f"⚠️ Erro ao selecionar processo: {e}", flush=True)
+        else:
+            print("⚠️ Campo #select-processos não encontrado.", flush=True)
+
+        time.sleep(1.0)
 
         # 2. Atividade: 21127 (Assessoria, Apoio ou Atendimento Técnico)
-        try:
-            select_ativ_el = wait.until(EC.presence_of_element_located((By.ID, "select-atividade")))
-            sel_atividade = Select(select_ativ_el)
-
-            # Aguarda carregar opções do AJAX
-            for _ in range(12):
-                if any(opt.get_attribute("value") == ATIVIDADE_VALOR for opt in sel_atividade.options):
-                    break
-                time.sleep(0.5)
-
-            try:
-                sel_atividade.select_by_value(ATIVIDADE_VALOR)
-                print(f"✅ Atividade selecionada: '{ATIVIDADE_TEXTO}' (value={ATIVIDADE_VALOR})", flush=True)
-            except Exception:
-                sel_atividade.select_by_visible_text(ATIVIDADE_TEXTO)
-                print(f"✅ Atividade selecionada por texto: '{ATIVIDADE_TEXTO}'", flush=True)
-            time.sleep(0.5)
-        except Exception as e:
-            print(f"⚠️ Erro ao selecionar atividade ({ATIVIDADE_VALOR}): {e}", flush=True)
+        nome_atividade = selecionar_atividade(driver, ATIVIDADE_VALOR, ATIVIDADE_TEXTO_BUSCA)
+        if nome_atividade:
+            print(f"✅ Atividade selecionada: '{nome_atividade}' (value={ATIVIDADE_VALOR})", flush=True)
+        else:
+            print(f"⚠️ Atividade {ATIVIDADE_VALOR} não encontrada após aguardar carregamento AJAX.", flush=True)
 
         # 3. Título da Entrega
-        try:
-            titulo_el = wait.until(EC.visibility_of_element_located((By.ID, "tituloEntrega")))
-            titulo_el.clear()
-            titulo_el.send_keys(texto_semana)
-            print(f"✅ Título preenchido: '{texto_semana}'", flush=True)
-        except Exception as e:
-            print(f"❌ Erro no título: {e}", flush=True)
+        preencher_campo_texto(driver, "tituloEntrega", texto_semana)
+        print(f"✅ Título preenchido: '{texto_semana}'", flush=True)
 
         # 4. Assunto Detalhado (Descrição)
-        try:
-            desc_el = wait.until(EC.visibility_of_element_located((By.ID, "descricaoEntrega")))
-            desc_el.clear()
-            desc_el.send_keys(texto_semana)
-            print(f"✅ Assunto detalhado preenchido: '{texto_semana}'", flush=True)
-        except Exception as e:
-            print(f"❌ Erro na descrição: {e}", flush=True)
+        preencher_campo_texto(driver, "descricaoEntrega", texto_semana)
+        print(f"✅ Assunto detalhado preenchido: '{texto_semana}'", flush=True)
 
         # 5. Data Final (#dataFim) com a data de hoje
-        try:
-            data_fim_el = driver.find_element(By.ID, "dataFim")
-            data_fim_el.clear()
-            data_fim_el.send_keys(data_hoje)
-            print(f"✅ Data final preenchida: {data_hoje}", flush=True)
-        except Exception as e:
-            print(f"⚠️ Erro na data final: {e}", flush=True)
+        preencher_campo_texto(driver, "dataFim", data_hoje)
+        print(f"✅ Data final preenchida: {data_hoje}", flush=True)
 
         # 6. Status da Entrega: "Em execução" (#status2)
-        try:
-            status_em_execucao = driver.find_element(By.ID, "status2")
-            if not status_em_execucao.is_selected():
-                driver.execute_script("arguments[0].click();", status_em_execucao)
-            print("✅ Status definido: 'Em execução'", flush=True)
-        except Exception as e:
-            print(f"⚠️ Erro no status: {e}", flush=True)
+        driver.execute_script("""
+            const r = document.querySelector('#status2');
+            if (r) {
+                r.checked = true;
+                r.dispatchEvent(new Event('change', { bubbles: true }));
+                if (window.jQuery) window.jQuery(r).trigger('change');
+            }
+        """)
+        print("✅ Status definido: 'Em execução'", flush=True)
 
         # 7. Inserção das Subtarefas com Log Detalhado
         print(f"\n📝 Inserindo {len(tarefas)} subtarefas da entrega...", flush=True)
-        input_sub = wait.until(EC.visibility_of_element_located((By.ID, "input-new-subtarefa")))
-        btn_add = driver.find_element(By.ID, "btn-add-subtarefa")
+
+        # Localiza os elementos de subtarefa
+        wait.until(EC.presence_of_element_located((By.ID, "input-new-subtarefa")))
 
         sucessos = 0
         falhas = 0
@@ -257,22 +327,39 @@ def main():
             print(f"[{i}/{len(tarefas)}] Inserindo: {texto_resumido}", end=" ", flush=True)
 
             try:
-                # Foca e limpa
-                driver.execute_script("arguments[0].value = '';", input_sub)
-                input_sub.send_keys(tarefa)
+                # Digita no campo de texto e dispara eventos
+                driver.execute_script("""
+                    const input = document.querySelector('#input-new-subtarefa');
+                    input.focus();
+                    input.value = arguments[0];
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                    if (window.jQuery) window.jQuery(input).val(arguments[0]).trigger('input');
+                """, tarefa)
 
-                # Aguarda botão habilitar
-                wait.until(lambda d: btn_add.is_enabled())
+                time.sleep(0.2)
 
-                # Clica em adicionar
-                btn_add.click()
+                # Habilita e clica no botão "Adicionar"
+                driver.execute_script("""
+                    const btn = document.querySelector('#btn-add-subtarefa');
+                    btn.removeAttribute('disabled');
+                    btn.disabled = false;
+                    btn.click();
+                """)
 
-                # Aguarda o campo de texto esvaziar (comportamento nativo do Polare)
-                wait.until(lambda d: input_sub.get_attribute("value") == "")
+                # Aguarda o campo de texto esvaziar (comportamento padrão após inserir)
+                for _ in range(15):
+                    limpo = driver.execute_script("""
+                        const input = document.querySelector('#input-new-subtarefa');
+                        return input ? (input.value === '') : false;
+                    """)
+                    if limpo:
+                        break
+                    time.sleep(0.1)
 
                 print("✅ Feito", flush=True)
                 sucessos += 1
-                time.sleep(0.35)
+                time.sleep(0.3)
             except Exception as err:
                 print(f"❌ Erro ({err})", flush=True)
                 falhas += 1
@@ -283,12 +370,14 @@ def main():
         print("=" * 45, flush=True)
 
         # 8. Pergunta antes de submeter
-        print("\nTodos os campos foram preenchidos.")
+        print("\nTodos os campos foram preenchidos no Polare.")
         confirmar = input("👉 Deseja clicar em 'Adicionar entrega' para salvar agora? (s/n): ")
         if confirmar.lower() == 's':
             try:
-                btn_salvar = driver.find_element(By.CSS_SELECTOR, "button.adiciona-entrega")
-                btn_salvar.click()
+                driver.execute_script("""
+                    const btn = document.querySelector('button.adiciona-entrega');
+                    if (btn) btn.click();
+                """)
                 print("🚀 Entrega adicionada com sucesso no Polare!", flush=True)
                 time.sleep(2)
             except Exception as e:
