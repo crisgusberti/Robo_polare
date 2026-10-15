@@ -1,33 +1,36 @@
 @echo off
 chcp 65001 > nul
-title Robô Polare - Automação IFRS (Selenium)
+title Robo Polare - Automacao IFRS
 
 echo =======================================================
-echo          ROBÔ POLARE - AUTOMAÇÃO DE ENTREGAS
+echo          ROBO POLARE - AUTOMACAO DE ENTREGAS
 echo =======================================================
 echo.
 
-:: Verifica se o Python está instalado
 python --version >nul 2>&1
-if %errorlevel% neq 0 (
-    echo [ERRO] Python não foi encontrado no sistema!
-    echo Instale o Python marcando a opção "Add Python to PATH".
-    pause
-    exit /b
-)
+if errorlevel 1 goto no_python
 
-:: Instala as dependências leves necessárias se ainda não estiverem presentes
 python -c "import selenium, webdriver_manager" >nul 2>&1
-if %errorlevel% neq 0 (
-    echo [INSTALANDO] Instalando dependências (Selenium + WebDriver Manager)...
-    python -m pip install -r requirements.txt
-    echo.
-)
+if errorlevel 1 goto install_deps
 
-:: Executa a automação
+:run_bot
 python polare_selenium.py
+goto end
 
+:install_deps
+echo [INSTALANDO] Instalando dependencias leves (Selenium e WebDriver Manager)...
+python -m pip install -r requirements.txt
+echo.
+goto run_bot
+
+:no_python
+echo [ERRO] Python nao foi encontrado no sistema!
+echo Instale o Python marcando a opcao "Add Python to PATH".
+pause
+exit /b
+
+:end
 echo.
 echo =======================================================
-echo Execução concluída.
+echo Execucao finalizada.
 pause

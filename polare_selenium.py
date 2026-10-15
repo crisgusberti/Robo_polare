@@ -2,14 +2,18 @@
 Robô Polare - Automação de Entregas (Selenium)
 Autor: Cristian Gusberti (IFRS)
 
-Atualizações:
-- Sem criação de pasta de perfil de navegador (login direto no Chrome)
-- Atividade fixa: 'Assessoria, Apoio ou Atendimento Técnico' (value="21127")
-- Processo fixo: value="5438"
-- Título e Assunto: "Tarefas da semana de DD/MM a DD/MM" (Segunda a Sexta)
-- Data Final: Hoje (DD/MM/AAAA)
-- Status: "Em execução" (status2)
-- Logs detalhados no console em tempo real: [x/total] Inserindo: ... ✅ Feito
+Fluxo de Execução:
+1. Abre o Google Chrome na página do Polare.
+2. Aguarda você fazer o login manualmente e navegar até a tela de Cadastro de Entrega.
+3. Você volta ao terminal e pressiona ENTER.
+4. O robô valida se a tela correta está aberta (sem quebrar se você precisar tentar de novo).
+5. Preenche automaticamente:
+   - Processo: 5438
+   - Atividade: 21127 (Assessoria, Apoio ou Atendimento Técnico)
+   - Título e Assunto: "Tarefas da semana de DD/MM a DD/MM" (Segunda a Sexta)
+   - Data Final: Data de hoje (DD/MM/AAAA)
+   - Status: "Em execução"
+   - Subtarefas: lê o TXT com log detalhado de progresso item a item
 """
 
 import os
@@ -34,10 +38,8 @@ except ImportError:
 
 # ================= CONFIGURAÇÕES =================
 ARQUIVO_TAREFAS = "Tarefas da Semana.txt"
-PLANO_ID = "1569"
-URL_FORMULARIO = f"https://polare.ifrs.edu.br/polare/planos-individuais/{PLANO_ID}/entregas/new?previousLink=meus-planos"
+URL_INICIAL_POLARE = "https://polare.ifrs.edu.br/polare/"
 
-# Valores exatos dos campos
 PROCESSO_VALOR = "5438"
 ATIVIDADE_VALOR = "21127"
 ATIVIDADE_TEXTO = "Assessoria, Apoio ou Atendimento Técnico"
@@ -82,7 +84,7 @@ def carregar_tarefas():
 
 
 def iniciar_navegador():
-    """Inicia o Google Chrome padrão sem perfil persistente."""
+    """Inicia o Google Chrome padrão."""
     options = Options()
     options.add_argument("--start-maximized")
     options.add_argument("--disable-blink-features=AutomationControlled")
@@ -95,6 +97,54 @@ def iniciar_navegador():
     return driver
 
 
+def aguardar_tela_cadastro(driver):
+    """
+    Aguarda o usuário fazer login e navegar até a tela de cadastro.
+    Se o usuário pressionar Enter na tela errada, orienta e repete sem quebrar.
+    """
+    print("\n" + "=" * 58, flush=True)
+    print("🚨 AGUARDANDO AÇÃO DO USUÁRIO NO POLARE 🚨", flush=True)
+    print("1. O navegador foi aberto.")
+    print("2. Faça seu LOGIN no Polare normalmente.")
+    print("3. Navegue até a tela do formulário 'Cadastro de entrega'")
+    print("   (onde aparecem os campos de Processo, Título e Subtarefas).")
+    print("=" * 58, flush=True)
+
+    while True:
+        input("👉 Quando estiver visualizando a página de CADASTRO, pressione ENTER aqui...")
+
+        # Se houver mais de uma aba aberta pelo login, alterna para a última ativa
+        try:
+            abas = driver.window_handles
+            if abas:
+                driver.switch_to.window(abas[-1])
+        except Exception:
+            pass
+
+        print("Verificando se os campos da tela de cadastro estão visíveis...", flush=True)
+
+        # Procura por elementos característicos da tela de cadastro
+        encontrou = False
+        try:
+            # Verifica se input-new-subtarefa ou tituloEntrega está presente
+            elementos_sub = driver.find_elements(By.ID, "input-new-subtarefa")
+            elementos_tit = driver.find_elements(By.ID, "tituloEntrega")
+            if elementos_sub or elementos_tit:
+                encontrou = True
+        except Exception:
+            encontrou = False
+
+        if encontrou:
+            print("✅ Tela de Cadastro de Entrega localizada com sucesso! Iniciando automação...\n", flush=True)
+            return True
+        else:
+            print("\n⚠️ AVISO: Não localizei os campos de cadastro nesta aba do navegador.", flush=True)
+            print("Certifique-se de que navegou até a tela 'Cadastro de entrega'.")
+            resposta = input("Deseja tentar novamente? (Pressione ENTER para tentar ou 's' para sair): ")
+            if resposta.lower() == 's':
+                return False
+
+
 def main():
     print("=" * 60, flush=True)
     print("🤖 ROBÔ POLARE - AUTOMAÇÃO DE ENTREGAS (IFRS)", flush=True)
@@ -103,7 +153,7 @@ def main():
     tarefas = carregar_tarefas()
     texto_semana, data_hoje = calcular_semana_referencia()
 
-    print(f"📌 Título e Assunto: '{texto_semana}'", flush=True)
+    print(f"📌 Título e Assunto calculados: '{texto_semana}'", flush=True)
     print(f"📅 Data Final (hoje): {data_hoje}", flush=True)
     print(f"📋 Carregadas {len(tarefas)} tarefas de '{ARQUIVO_TAREFAS}'.", flush=True)
 
@@ -117,18 +167,15 @@ def main():
     wait = WebDriverWait(driver, 15)
 
     try:
-        print(f"\nAcessando: {URL_FORMULARIO}", flush=True)
-        driver.get(URL_FORMULARIO)
+        print(f"\nAcessando o Polare: {URL_INICIAL_POLARE}", flush=True)
+        driver.get(URL_INICIAL_POLARE)
 
-        print("\n" + "=" * 50, flush=True)
-        print("🚨 AGUARDANDO LOGIN MANUAL NO POLARE:", flush=True)
-        print("1. O navegador foi aberto.")
-        print("2. Digite seu usuário e senha no Polare normalmente.")
-        print("3. Navegue até a tela do formulário 'Cadastro de entrega'.")
-        print("=" * 50, flush=True)
-        input("👉 Quando estiver visualizando a página de cadastro, pressione ENTER aqui no terminal...")
+        # Pausa para o usuário logar e navegar até a tela correta
+        if not aguardar_tela_cadastro(driver):
+            print("Operação cancelada pelo usuário.", flush=True)
+            return
 
-        print("\n⏳ Localizando e preenchendo campos do formulário...", flush=True)
+        print("⏳ Preenchendo campos do formulário...", flush=True)
 
         # 1. Processo: 5438
         try:
@@ -136,7 +183,7 @@ def main():
             sel_processo = Select(select_proc_el)
             sel_processo.select_by_value(PROCESSO_VALOR)
             print(f"✅ Processo selecionado: {PROCESSO_VALOR}", flush=True)
-            time.sleep(1.2)  # Aguarda chamada AJAX da atividade
+            time.sleep(1.5)  # Aguarda a requisição AJAX das atividades
         except Exception as e:
             print(f"⚠️ Erro ao selecionar processo: {e}", flush=True)
 
@@ -155,7 +202,6 @@ def main():
                 sel_atividade.select_by_value(ATIVIDADE_VALOR)
                 print(f"✅ Atividade selecionada: '{ATIVIDADE_TEXTO}' (value={ATIVIDADE_VALOR})", flush=True)
             except Exception:
-                # Tenta por texto visível
                 sel_atividade.select_by_visible_text(ATIVIDADE_TEXTO)
                 print(f"✅ Atividade selecionada por texto: '{ATIVIDADE_TEXTO}'", flush=True)
             time.sleep(0.5)
@@ -199,7 +245,7 @@ def main():
             print(f"⚠️ Erro no status: {e}", flush=True)
 
         # 7. Inserção das Subtarefas com Log Detalhado
-        print(f"\n📝 Iniciando inserção das {len(tarefas)} subtarefas...", flush=True)
+        print(f"\n📝 Inserindo {len(tarefas)} subtarefas da entrega...", flush=True)
         input_sub = wait.until(EC.visibility_of_element_located((By.ID, "input-new-subtarefa")))
         btn_add = driver.find_element(By.ID, "btn-add-subtarefa")
 
@@ -221,12 +267,12 @@ def main():
                 # Clica em adicionar
                 btn_add.click()
 
-                # Aguarda campo de texto esvaziar (comportamento nativo do Polare ao inserir)
+                # Aguarda o campo de texto esvaziar (comportamento nativo do Polare)
                 wait.until(lambda d: input_sub.get_attribute("value") == "")
 
                 print("✅ Feito", flush=True)
                 sucessos += 1
-                time.sleep(0.3)
+                time.sleep(0.35)
             except Exception as err:
                 print(f"❌ Erro ({err})", flush=True)
                 falhas += 1
@@ -236,14 +282,14 @@ def main():
         print(f"FIM! Sucessos: {sucessos} | Falhas: {falhas}", flush=True)
         print("=" * 45, flush=True)
 
-        # 8. Pergunta se deseja salvar
-        print("\nTodos os campos foram preenchidos com sucesso.")
+        # 8. Pergunta antes de submeter
+        print("\nTodos os campos foram preenchidos.")
         confirmar = input("👉 Deseja clicar em 'Adicionar entrega' para salvar agora? (s/n): ")
         if confirmar.lower() == 's':
             try:
                 btn_salvar = driver.find_element(By.CSS_SELECTOR, "button.adiciona-entrega")
                 btn_salvar.click()
-                print("🚀 Entrega cadastrada com sucesso no Polare!", flush=True)
+                print("🚀 Entrega adicionada com sucesso no Polare!", flush=True)
                 time.sleep(2)
             except Exception as e:
                 print(f"❌ Erro ao clicar no botão salvar: {e}", flush=True)
