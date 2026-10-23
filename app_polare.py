@@ -14,6 +14,7 @@ import sys
 import json
 import time
 import threading
+import subprocess
 from datetime import datetime, timedelta
 
 try:
@@ -422,13 +423,16 @@ class AppPolare(tk.Tk):
                 if self.gemini_key:
                     env["GEMINI_API_KEY"] = self.gemini_key
 
+                diretorio_base = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else os.getcwd()
                 proc = subprocess.Popen(
                     ["node", "exportar-semana.mjs"],
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True,
                     bufsize=1,
-                    env=env
+                    env=env,
+                    cwd=diretorio_base,
+                    shell=(os.name == 'nt')
                 )
 
                 for linha in iter(proc.stdout.readline, ''):
