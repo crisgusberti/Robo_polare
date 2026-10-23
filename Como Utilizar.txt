@@ -1,51 +1,43 @@
-Como Utilizar o Robô Polare (Automação End-to-End)
-====================================================
+Como Utilizar o Robô Polare & Extração do ActivityWatch
+=========================================================
 
-Novidades desta versão:
-- Fluxo 100% automático desde o login até a entrega final!
-- O robô faz o login no SSO, seleciona automaticamente o vínculo de servidor
-  com a matrícula '2011656' (Coord. Registros Acadêmicos) e navega sozinho até o formulário.
-- Correção do popup de calendário: a janela suspensa de datas é fechada automaticamente.
-- Dados de acesso (usuário e senha) ficam salvos localmente no arquivo 'config_acesso.json'
-  e estão protegidos no .gitignore para nunca irem ao GitHub.
+Módulo 1: Geração Automática das Tarefas via ActivityWatch
+----------------------------------------------------------
+O script "exportar-semana.mjs" consulta a API local do ActivityWatch (http://localhost:5600/api/0),
+filtra as janelas de trabalho dos últimos 7 dias, descarta ruídos pessoais e de sistema,
+consolida as tarefas com a IA Gemini (gemini-2.5-flash) seguindo rigorosamente o padrão IFRS
+("- ...;") e grava diretamente no arquivo "Tarefas da Semana.txt".
 
+Ao finalizar, ele emite uma Notificação Nativa no Windows 11 com som para você apenas
+abrir o TXT, revisar e confirmar!
 
-Onde os dados de acesso ficam salvos?
--------------------------------------
-No arquivo "config_acesso.json", localizado na mesma pasta do script:
-{
-  "usuario": "seu_login",
-  "senha": "sua_senha",
-  "vinculo_id": "bc4d833e-fc44-4662-81e9-9f9c5e8e118c"
-}
-Você pode editar este arquivo a qualquer momento se mudar sua senha ou vínculo.
-
-
-Forma 1: Dois cliques (Robo Polare Selenium.bat)
-------------------------------------------------
-1. Edite o arquivo "Tarefas da Semana.txt" com as tarefas que deseja cadastrar.
-2. Dê dois cliques em:
-   Robo Polare Selenium.bat
-3. Na primeira execução (se o config_acesso.json ainda não tiver sua senha),
-   ele pedirá o usuário e senha diretamente no terminal e perguntará se deseja salvar.
-4. O robô fará tudo sozinho:
-   - Clica em 'Logar Com'
-   - Preenche usuário e senha no SSO e clica em Entrar
-   - Seleciona o vínculo (Coord. Registros Acadêmicos)
-   - Navega até Minhas Entregas > Cadastrar entrega
-   - Preenche Processo (5438), Atividade (21127), Título, Assunto, Data Final e Status
-   - Fecha a janelinha do calendário para não sobrepor nada
-   - Insere todas as subtarefas linha a linha com log em tempo real
-   - Pergunta se deseja salvar a entrega!
+Como rodar a exportação:
+1. Pelo arquivo .bat:
+   Dois cliques em "Exportar Tarefas ActivityWatch.bat"
+2. Pelo App Gráfico:
+   Abra "app_polare.py" e clique no botão azul "⚡ Gerar do ActivityWatch".
+3. Agendador de Tarefas do Windows (Toda sexta-feira às 17h):
+   No PowerShell como Administrador:
+   Register-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Action (New-ScheduledTaskAction -Execute "node" -Argument "exportar-semana.mjs" -WorkingDirectory "$PWD") -Trigger (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Friday -At 5pm)
 
 
-Forma 2: Interface Desktop (app_polare.py)
-------------------------------------------
-1. Execute:
-   python app_polare.py
-2. Na janela que se abrir, clique no botão superior:
-   "🔑 Definir Usuário / Senha"
-   e informe suas credenciais (ficarão salvas no config_acesso.json).
-3. Clique no botão verde:
-   "🚀 INICIAR AUTOMAÇÃO COMPLETA (LOGIN + LANÇAMENTO)"
-4. Acompanhe a execução completa linha a linha no console integrado da janela.
+Módulo 2: Importação e Lançamento Automático no Polare
+------------------------------------------------------
+Assim que revisar o arquivo "Tarefas da Semana.txt", execute a automação:
+
+Opção A: Dois cliques no Windows (Robo Polare Selenium.bat)
+Dê dois cliques no arquivo. Ele faz login, seleciona o vínculo de servidor (2011656),
+preenche os campos do formulário, remove a sobreposição do calendário, insere as subtarefas
+com progresso em tempo real no console e submete a entrega.
+
+Opção B: Interface Desktop (app_polare.py)
+Execute "python app_polare.py". Você pode configurar suas credenciais (Usuário, Senha e Chave Gemini)
+no botão "🔑 Definir Usuário / Senha", clicar em "⚡ Gerar do ActivityWatch" e depois em
+"🚀 INICIAR AUTOMAÇÃO COMPLETA".
+
+
+Segurança e Arquivo de Configuração
+-----------------------------------
+Seus dados de acesso (usuário, senha e chave Gemini) ficam salvos localmente em:
+"config_acesso.json"
+Este arquivo está no .gitignore e NUNCA é enviado ao GitHub.

@@ -55,11 +55,11 @@ def calcular_datas():
 
 
 class ModalCredenciais(tk.Toplevel):
-    """Janela popup para configurar Usuário e Senha de acesso."""
-    def __init__(self, parent, usuario_atual="", senha_atual=""):
+    """Janela popup para configurar Usuário, Senha e Chave do Gemini."""
+    def __init__(self, parent, usuario_atual="", senha_atual="", gemini_key_atual=""):
         super().__init__(parent)
-        self.title("Configurar Acesso ao Polare")
-        self.geometry("400x260")
+        self.title("Configurar Acesso e API")
+        self.geometry("440x330")
         self.resizable(False, False)
         self.configure(bg="#0f172a")
         self.transient(parent)
@@ -68,15 +68,16 @@ class ModalCredenciais(tk.Toplevel):
         self.sucesso = False
         self.novo_usuario = usuario_atual
         self.nova_senha = senha_atual
+        self.nova_gemini_key = gemini_key_atual
 
         lbl_info = tk.Label(
             self, 
-            text="🔑 Credenciais de Acesso ao Polare", 
+            text="🔑 Configuração de Acesso e IA", 
             font=("Segoe UI", 11, "bold"), 
             fg="#10b981", 
             bg="#0f172a"
         )
-        lbl_info.pack(pady=(16, 4))
+        lbl_info.pack(pady=(14, 2))
 
         lbl_aviso = tk.Label(
             self, 
@@ -85,24 +86,29 @@ class ModalCredenciais(tk.Toplevel):
             fg="#94a3b8", 
             bg="#0f172a"
         )
-        lbl_aviso.pack(pady=(0, 12))
+        lbl_aviso.pack(pady=(0, 10))
 
-        form_frame = tk.Frame(self, bg="#0f172a", padx=24)
+        form_frame = tk.Frame(self, bg="#0f172a", padx=20)
         form_frame.pack(fill="x")
 
-        tk.Label(form_frame, text="Nome de Usuário (login):", font=("Segoe UI", 9), fg="#e2e8f0", bg="#0f172a").pack(anchor="w")
+        tk.Label(form_frame, text="Nome de Usuário (login Polare):", font=("Segoe UI", 9), fg="#e2e8f0", bg="#0f172a").pack(anchor="w")
         self.entry_user = tk.Entry(form_frame, font=("Segoe UI", 10), bg="#1e293b", fg="white", relief="flat")
         self.entry_user.insert(0, usuario_atual)
-        self.entry_user.pack(fill="x", ipady=3, pady=(2, 8))
+        self.entry_user.pack(fill="x", ipady=3, pady=(2, 6))
 
-        tk.Label(form_frame, text="Senha:", font=("Segoe UI", 9), fg="#e2e8f0", bg="#0f172a").pack(anchor="w")
+        tk.Label(form_frame, text="Senha do Polare:", font=("Segoe UI", 9), fg="#e2e8f0", bg="#0f172a").pack(anchor="w")
         self.entry_pass = tk.Entry(form_frame, show="•", font=("Segoe UI", 10), bg="#1e293b", fg="white", relief="flat")
         self.entry_pass.insert(0, senha_atual)
-        self.entry_pass.pack(fill="x", ipady=3, pady=(2, 12))
+        self.entry_pass.pack(fill="x", ipady=3, pady=(2, 6))
+
+        tk.Label(form_frame, text="Chave de API do Gemini (ActivityWatch):", font=("Segoe UI", 9), fg="#e2e8f0", bg="#0f172a").pack(anchor="w")
+        self.entry_gemini = tk.Entry(form_frame, font=("Segoe UI", 9), bg="#1e293b", fg="#38bdf8", relief="flat")
+        self.entry_gemini.insert(0, gemini_key_atual)
+        self.entry_gemini.pack(fill="x", ipady=3, pady=(2, 12))
 
         btn_salvar = tk.Button(
             self, 
-            text="Salvar Dados de Acesso", 
+            text="Salvar Configurações Locais", 
             font=("Segoe UI", 9, "bold"), 
             bg="#059669", 
             fg="white", 
@@ -111,17 +117,19 @@ class ModalCredenciais(tk.Toplevel):
             cursor="hand2",
             command=self.salvar
         )
-        btn_salvar.pack(fill="x", padx=24)
+        btn_salvar.pack(fill="x", padx=20)
 
     def salvar(self):
         u = self.entry_user.get().strip()
         p = self.entry_pass.get().strip()
+        g = self.entry_gemini.get().strip()
         if not u or not p:
-            messagebox.showwarning("Campos obrigatórios", "Por favor preencha o usuário e a senha!")
+            messagebox.showwarning("Campos obrigatórios", "Por favor preencha pelo menos o usuário e a senha do Polare!")
             return
 
         self.novo_usuario = u
         self.nova_senha = p
+        self.nova_gemini_key = g
         self.sucesso = True
         self.destroy()
 
@@ -130,7 +138,7 @@ class AppPolare(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Robô Polare - Automação IFRS (End-to-End)")
-        self.geometry("740x800")
+        self.geometry("740x820")
         self.minsize(660, 720)
         self.configure(bg="#0f172a")
 
@@ -139,6 +147,7 @@ class AppPolare(tk.Tk):
         self.texto_semana, self.data_hoje = calcular_datas()
         self.usuario = ""
         self.senha = ""
+        self.gemini_key = ""
 
         self.carregar_credenciais_iniciais()
         self.criar_widgets()
@@ -153,25 +162,34 @@ class AppPolare(tk.Tk):
                     dados = json.load(f)
                     self.usuario = dados.get("usuario", "").strip()
                     self.senha = dados.get("senha", "").strip()
+                    self.gemini_key = dados.get("gemini_api_key", "").strip()
             except Exception:
                 pass
 
-    def salvar_credenciais_disco(self, u, p):
+    def salvar_credenciais_disco(self, u, p, g=""):
         dados = {
             "usuario": u,
             "senha": p,
-            "vinculo_id": VINCULO_ID_PADRAO,
+            "gemini_api_key": g,
+            "matricula": "2011656",
             "aviso": "Armazenado localmente e protegido contra commits no .gitignore."
         }
         with open(ARQUIVO_CONFIG, "w", encoding="utf-8") as f:
             json.dump(dados, f, indent=2, ensure_ascii=False)
         self.usuario = u
         self.senha = p
+        self.gemini_key = g
         self.lbl_status_acesso.config(
-            text=f"Usuário configurado: {self.usuario}", 
+            text=f"Usuário: {self.usuario} | Gemini API: {'Configurada' if self.gemini_key else 'Padrão (.env)'}", 
             fg="#10b981"
         )
-        self.adicionar_log(f"✅ Credenciais atualizadas com sucesso em '{ARQUIVO_CONFIG}'!")
+        self.adicionar_log(f"✅ Configurações salvas em '{ARQUIVO_CONFIG}'!")
+
+    def abrir_modal_credenciais(self):
+        modal = ModalCredenciais(self, self.usuario, self.senha, self.gemini_key)
+        self.wait_window(modal)
+        if modal.sucesso:
+            self.salvar_credenciais_disco(modal.novo_usuario, modal.nova_senha, modal.nova_gemini_key)
 
     def abrir_modal_credenciais(self):
         modal = ModalCredenciais(self, self.usuario, self.senha)
@@ -280,7 +298,7 @@ class AppPolare(tk.Tk):
 
         btn_recarregar = tk.Button(
             sub_header, 
-            text="🔄 Recarregar TXT", 
+            text="🔄 Recarregar", 
             font=("Segoe UI", 8), 
             bg="#334155", 
             fg="white", 
@@ -289,6 +307,20 @@ class AppPolare(tk.Tk):
             cursor="hand2"
         )
         btn_recarregar.pack(side="right")
+
+        self.btn_aw = tk.Button(
+            sub_header, 
+            text="⚡ Gerar do ActivityWatch", 
+            font=("Segoe UI", 8, "bold"), 
+            bg="#0284c7", 
+            fg="white", 
+            activebackground="#0369a1",
+            activeforeground="white",
+            relief="flat", 
+            command=self.executar_extracao_activitywatch,
+            cursor="hand2"
+        )
+        self.btn_aw.pack(side="right", padx=(0, 6))
 
         self.txt_tarefas = scrolledtext.ScrolledText(
             main_frame, 
@@ -372,6 +404,57 @@ class AppPolare(tk.Tk):
         self.lbl_tarefas_count.config(
             text=f"Subtarefas da Entrega ({len(linhas_validas)} itens encontrados):"
         )
+
+    def executar_extracao_activitywatch(self):
+        """Executa exportar-semana.mjs para consultar o ActivityWatch e gerar as tarefas."""
+        if not os.path.exists("exportar-semana.mjs"):
+            messagebox.showerror("Arquivo não encontrado", "O arquivo 'exportar-semana.mjs' não foi encontrado na pasta!")
+            return
+
+        self.btn_aw.config(state="disabled", text="⏳ Consultando...")
+        self.adicionar_log("\n" + "=" * 55)
+        self.adicionar_log("⚡ Consultando ActivityWatch e consolidando com Gemini...")
+        self.lbl_rodape.config(text="Consultando ActivityWatch...", fg="#38bdf8")
+
+        def _thread_aw():
+            try:
+                env = os.environ.copy()
+                if self.gemini_key:
+                    env["GEMINI_API_KEY"] = self.gemini_key
+
+                proc = subprocess.Popen(
+                    ["node", "exportar-semana.mjs"],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    bufsize=1,
+                    env=env
+                )
+
+                for linha in iter(proc.stdout.readline, ''):
+                    if linha:
+                        l_limpa = linha.rstrip()
+                        self.after(0, lambda l=l_limpa: self.adicionar_log(l))
+
+                proc.stdout.close()
+                retorno = proc.wait()
+
+                def _fim():
+                    self.btn_aw.config(state="normal", text="⚡ Gerar do ActivityWatch")
+                    if retorno == 0:
+                        self.carregar_tarefas_arquivo()
+                        self.lbl_rodape.config(text="✅ Tarefas do ActivityWatch geradas com sucesso!", fg="#10b981")
+                        messagebox.showinfo("Sucesso", "Tarefas da semana geradas e carregadas com sucesso a partir do ActivityWatch!\nRevise a lista e prossiga com o preenchimento.")
+                    else:
+                        self.lbl_rodape.config(text="❌ Erro ao exportar do ActivityWatch.", fg="#f43f5e")
+
+                self.after(0, _fim)
+            except Exception as e:
+                self.after(0, lambda: self.btn_aw.config(state="normal", text="⚡ Gerar do ActivityWatch"))
+                self.after(0, lambda err=str(e): self.adicionar_log(f"❌ Erro ao executar node: {err}"))
+                self.after(0, lambda err=str(e): messagebox.showerror("Erro", f"Erro ao rodar Node.js:\n{err}"))
+
+        threading.Thread(target=_thread_aw, daemon=True).start()
 
     def obter_tarefas_limpas(self):
         conteudo = self.txt_tarefas.get("1.0", tk.END).strip()
