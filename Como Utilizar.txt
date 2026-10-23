@@ -16,14 +16,16 @@ Como rodar a exportação:
    Dois cliques em "Exportar_Tarefas_ActivityWatch.bat"
 2. Pelo App Gráfico:
    Abra "Robo_Polare.py" e clique no botão azul "⚡ Gerar do ActivityWatch".
-3. Agendador de Tarefas do Windows (Toda sexta-feira às 17h):
+3. Agendador de Tarefas do Windows (Execução Silenciosa toda sexta-feira às 17h):
    No PowerShell dentro da pasta do projeto, execute:
    $pythonExe = (Get-Command python).Source
-   $acao = New-ScheduledTaskAction -Execute $pythonExe -Argument "Exportar_Tarefas_ActivityWatch.py" -WorkingDirectory "$PWD"
+   $pythonwExe = $pythonExe -replace 'python\.exe$', 'pythonw.exe'
+   if (-not (Test-Path $pythonwExe)) { $pythonwExe = $pythonExe }
+   $acao = New-ScheduledTaskAction -Execute $pythonwExe -Argument "Exportar_Tarefas_ActivityWatch.py" -WorkingDirectory "$PWD"
    $gatilho = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Friday -At 5pm
-   Register-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Action $acao -Trigger $gatilho -Description "Exporta tarefas do ActivityWatch com Gemini toda sexta-feira às 17h" -Force
+   Register-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Action $acao -Trigger $gatilho -Description "Exporta tarefas do ActivityWatch com Gemini silenciosamente toda sexta-feira às 17h" -Force
 
-   Nota: O histórico detalhado de cada execução fica salvo em "execucao_activitywatch.log".
+   Nota: A execução roda 100% silenciosa em segundo plano (sem janelas pretas). O log completo fica salvo em "execucao_activitywatch.log".
 
 
 Módulo 2: Importação e Lançamento Automático no Polare

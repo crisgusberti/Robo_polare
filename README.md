@@ -28,15 +28,17 @@ Solução integrada para servidores do IFRS (Reitoria / Coordenadoria de Registr
 - **Filtro:** Janelas com duração >= 60 segundos nos últimos 7 dias.
 - **Processamento:** O modelo `gemini-3.8-flash` consolida pautas de e-mails institucionais, chamados GLPI, documentos/PPCs, reuniões Meet e o totalizador do Google Chat.
 - **Notificação:** Emite um alerta sonoro e visual nativo no Windows 11 informando a conclusão.
-- **Agendamento no Windows (Sexta-feira às 17h):**
+- **Agendamento no Windows (Execução Silenciosa toda Sexta-feira às 17h):**
   Abra o PowerShell na pasta do projeto e execute:
   ```powershell
   $pythonExe = (Get-Command python).Source
-  $acao = New-ScheduledTaskAction -Execute $pythonExe -Argument "Exportar_Tarefas_ActivityWatch.py" -WorkingDirectory "$PWD"
+  $pythonwExe = $pythonExe -replace 'python\.exe$', 'pythonw.exe'
+  if (-not (Test-Path $pythonwExe)) { $pythonwExe = $pythonExe }
+  $acao = New-ScheduledTaskAction -Execute $pythonwExe -Argument "Exportar_Tarefas_ActivityWatch.py" -WorkingDirectory "$PWD"
   $gatilho = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Friday -At 5pm
-  Register-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Action $acao -Trigger $gatilho -Description "Exporta tarefas do ActivityWatch com Gemini toda sexta-feira às 17h" -Force
+  Register-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Action $acao -Trigger $gatilho -Description "Exporta tarefas do ActivityWatch com Gemini silenciosamente toda sexta-feira às 17h" -Force
   ```
-- **Log de execução:** O histórico detalhado de cada execução (data, hora, status e erros) é gravado automaticamente em `execucao_activitywatch.log`.
+- **Log de execução:** A execução roda 100% silenciosa em segundo plano (sem janelas do DOS). O histórico detalhado (data, hora, status e erros) é gravado automaticamente em `execucao_activitywatch.log`.
 
 ---
 
