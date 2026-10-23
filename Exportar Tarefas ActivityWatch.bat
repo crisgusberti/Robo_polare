@@ -7,15 +7,22 @@ echo     ROBO POLARE - EXPORTAR TAREFAS DO ACTIVITYWATCH
 echo =======================================================
 echo.
 
+:: Tenta executar com Python primeiro (zero dependencias externas)
+python --version >nul 2>&1
+if not errorlevel 1 (
+    python exportar_semana.py
+    goto end
+)
+
+:: Fallback para Node.js
 node --version >nul 2>&1
-if errorlevel 1 goto no_node
+if not errorlevel 1 (
+    node exportar-semana.mjs
+    goto end
+)
 
-node exportar-semana.mjs
-goto end
-
-:no_node
-echo [ERRO] Node.js nao foi encontrado no sistema!
-echo Instale o Node.js para rodar a rotina de exportacao.
+echo [ERRO] Nem Python nem Node.js foram encontrados no seu sistema!
+echo Instale o Python ou o Node.js para rodar a rotina.
 pause
 exit /b
 

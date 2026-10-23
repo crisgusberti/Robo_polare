@@ -424,8 +424,13 @@ class AppPolare(tk.Tk):
                     env["GEMINI_API_KEY"] = self.gemini_key
 
                 diretorio_base = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else os.getcwd()
+                if os.path.exists(os.path.join(diretorio_base, "exportar_semana.py")):
+                    cmd = [sys.executable, "exportar_semana.py"]
+                else:
+                    cmd = ["node", "exportar-semana.mjs"]
+
                 proc = subprocess.Popen(
-                    ["node", "exportar-semana.mjs"],
+                    cmd,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True,

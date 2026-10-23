@@ -5,16 +5,14 @@
  * Funcionalidades:
  * 1. Extrai os logs dos últimos 7 dias da API local do ActivityWatch (aw-watcher-window).
  * 2. Filtra janelas com duração >= 60s e agrupa por aplicativo e título.
- * 3. Processa e limpa os logs usando a LLM Gemini (gemini-2.5-flash).
+ * 3. Processa e limpa os logs usando a API REST oficial do Gemini (gemini-2.5-flash) SEM DEPENDÊNCIAS NPM!
  * 4. Aplica rigorosamente as regras de negócio e formatação institucional do IFRS (linhas "- ...;").
  * 5. Salva o resultado diretamente no arquivo "Tarefas da Semana.txt" para o Robô Polare.
  * 6. Dispara notificação nativa no Windows 11 informando a conclusão da rotina.
  */
 
 import fs from 'node:fs';
-import path from 'node:path';
 import { exec } from 'node:child_process';
-import { GoogleGenAI } from '@google/genai';
 
 // ================= CONFIGURAÇÕES =================
 const AW_URL = 'http://localhost:5600/api/0';
@@ -39,12 +37,8 @@ function obterChaveGemini() {
     }
   }
 
-  // Chave padrão ou substitua caso necessário
-  return process.env.GEMINI_API_KEY || '';
+  return '';
 }
-
-const geminiApiKey = obterChaveGemini();
-const ai = new GoogleGenAI({ apiKey: geminiApiKey || undefined });
 
 /**
  * Consulta a API local do ActivityWatch para obter as janelas dos últimos 7 dias
@@ -52,7 +46,7 @@ const ai = new GoogleGenAI({ apiKey: geminiApiKey || undefined });
 async function obterDadosActivityWatch() {
   const resBuckets = await fetch(`${AW_URL}/buckets/`);
   if (!resBuckets.ok) {
-    throw new Error(`Não foi possível conectar ao ActivityWatch em ${AW_URL}. O serviço está rodando?`);
+    throw new Error(`Não foi possível conectar ao ActivityWatch em ${AW_URL}. Verifique se o ActivityWatch está aberto e rodando no seu computador.`);
   }
 
   const buckets = await resBuckets.json();
@@ -96,9 +90,16 @@ async function obterDadosActivityWatch() {
 }
 
 /**
- * Processa e sintetiza os registros brutos via Gemini 2.5 Flash seguindo o padrão IFRS
+ * Chama a API REST oficial do Gemini (gemini-2.5-flash) usando fetch nativo
+ * ZERO DEPENDÊNCIAS NPM! Não necessita de node_modules.
  */
-async function gerarRelatorioComGemini(logBruto) {
+async function gerarRelatorioComGemini(logBruto, apiKey) {
+  if (!apiKey) {
+    throw new Error(
+      "Chave de API do Gemini não informada! Configure sua chave no app_polare.py (botão '🔑 Definir Usuário / Senha') ou no arquivo 'config_acesso.json' ou na variável GEMINI_API_KEY."
+    );
+  }
+
   const prompt = `
 Você é o assistente técnico de registros acadêmicos e TI do IFRS (Reitoria / Coordenadoria de Registros Acadêmicos).
 Sua missão é ler o registro bruto de janelas ativas e tempo gasto na semana exportado do ActivityWatch e consolidar em um relatório de atividades semanal no padrão formal exigido pela instituição.
@@ -138,14 +139,31 @@ REGISTROS BRUTOS DO ACTIVITYWATCH DA SEMANA:
 ${logBruto}
 `;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
-    contents: prompt,
+  const urlGemini = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+  const res = await fetch(urlGemini, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [{ text: prompt }]
+        }
+      ]
+    })
   });
 
-  let texto = response.text ? response.text.trim() : '';
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Erro na API do Gemini (${res.status}): ${errText}`);
+  }
+
+  const dados = await res.json();
+  const candidate = dados.candidates && dados.candidates[0];
+  let texto = candidate?.content?.parts?.[0]?.text || '';
 
   // Limpeza de segurança para garantir texto puro sem blocos de markdown ```
+  texto = texto.trim();
   if (texto.startsWith('```')) {
     texto = texto.replace(/^```[a-zA-Z]*\n?/, '').replace(/```$/, '').trim();
   }
@@ -158,7 +176,6 @@ ${logBruto}
  */
 function enviarNotificacaoWindows(titulo, mensagem) {
   return new Promise((resolve) => {
-    // Script PowerShell para enviar Toast Notification nativa do Windows 10/11
     const scriptPowerShell = `
       try {
         [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;
@@ -199,6 +216,12 @@ async function executarRotina() {
   console.log('='.repeat(60));
 
   try {
+    const apiKey = obterChaveGemini();
+    if (!apiKey) {
+      console.warn("⚠️ Chave do Gemini não configurada!");
+      console.log("   Dica: Abra o app_polare.py, clique em 'Definir Usuário / Senha' e informe sua chave Gemini, ou defina no arquivo config_acesso.json.");
+    }
+
     // 1. Coleta os dados do ActivityWatch
     console.log('\n1. Consultando ActivityWatch (últimos 7 dias)...');
     const logBruto = await obterDadosActivityWatch();
@@ -212,9 +235,9 @@ async function executarRotina() {
     fs.writeFileSync(ARQUIVO_LOG_BRUTO, logBruto, 'utf-8');
     console.log(`   ✅ Logs coletados com sucesso (salvo backup em '${ARQUIVO_LOG_BRUTO}').`);
 
-    // 2. Processa com Gemini
+    // 2. Processa com Gemini via REST nativo
     console.log('\n2. Consolidando e formatando com a IA Gemini (gemini-2.5-flash)...');
-    const relatorioFormatado = await gerarRelatorioComGemini(logBruto);
+    const relatorioFormatado = await gerarRelatorioComGemini(logBruto, apiKey);
 
     if (!relatorioFormatado || relatorioFormatado.trim() === '') {
       throw new Error('A IA retornou uma resposta vazia.');
@@ -247,8 +270,9 @@ async function executarRotina() {
     // Notifica também sobre eventual erro
     await enviarNotificacaoWindows(
       'Robô Polare - Erro na Exportação',
-      `Ocorreu um erro ao consultar o ActivityWatch: ${erro.message || 'Verifique o console'}`
+      `Ocorreu um erro: ${erro.message || 'Verifique o console'}`
     );
+    process.exit(1);
   }
 }
 
