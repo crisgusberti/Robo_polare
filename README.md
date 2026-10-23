@@ -29,8 +29,12 @@ Solução integrada para servidores do IFRS (Reitoria / Coordenadoria de Registr
 - **Processamento:** O modelo `gemini-3.8-flash` consolida pautas de e-mails institucionais, chamados GLPI, documentos/PPCs, reuniões Meet e o totalizador do Google Chat.
 - **Notificação:** Emite um alerta sonoro e visual nativo no Windows 11 informando a conclusão.
 - **Agendamento no Windows (Sexta-feira às 17h):**
+  Abra o PowerShell na pasta do projeto e execute:
   ```powershell
-  Register-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Action (New-ScheduledTaskAction -Execute "node" -Argument "exportar-semana.mjs" -WorkingDirectory "$PWD") -Trigger (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Friday -At 5pm)
+  Unregister-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Confirm:$false -ErrorAction SilentlyContinue
+  $acao = New-ScheduledTaskAction -Execute "python" -Argument "Exportar_Tarefas_ActivityWatch.py" -WorkingDirectory "$PWD"
+  $gatilho = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Friday -At 5pm
+  Register-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Action $acao -Trigger $gatilho -Description "Exporta tarefas do ActivityWatch com Gemini toda sexta-feira às 17h"
   ```
 
 ---
