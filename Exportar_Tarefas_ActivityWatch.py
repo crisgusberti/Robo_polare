@@ -134,7 +134,7 @@ REGISTROS BRUTOS DO ACTIVITYWATCH DA SEMANA:
 {log_bruto}
 """
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={api_key}"
     payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
     req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
 
@@ -213,7 +213,7 @@ def main():
             f.write(log_bruto)
         print(f"   ✅ Logs coletados com sucesso (backup em '{ARQUIVO_LOG_BRUTO}').")
 
-        print("\n2. Consolidando tarefas com IA Gemini (gemini-2.5-flash)...")
+        print("\n2. Consolidando tarefas com IA Gemini (gemini-3.8-flash)...")
         relatorio = gerar_relatorio_com_gemini(log_bruto, api_key)
 
         print(f"\n3. Salvando tarefas consolidadas em '{ARQUIVO_SAIDA}'...")

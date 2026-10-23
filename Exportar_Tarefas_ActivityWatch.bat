@@ -10,7 +10,7 @@ echo.
 :: Tenta executar com Python primeiro (zero dependencias externas)
 python --version >nul 2>&1
 if not errorlevel 1 (
-    python exportar_semana.py
+    python Exportar_Tarefas_ActivityWatch.py
     goto end
 )
 

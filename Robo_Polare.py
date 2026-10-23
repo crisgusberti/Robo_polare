@@ -407,9 +407,12 @@ class AppPolare(tk.Tk):
         )
 
     def executar_extracao_activitywatch(self):
-        """Executa exportar-semana.mjs para consultar o ActivityWatch e gerar as tarefas."""
-        if not os.path.exists("exportar-semana.mjs"):
-            messagebox.showerror("Arquivo não encontrado", "O arquivo 'exportar-semana.mjs' não foi encontrado na pasta!")
+        """Executa Exportar_Tarefas_ActivityWatch.py para consultar o ActivityWatch e gerar as tarefas."""
+        diretorio_base = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else os.getcwd()
+        caminho_script = os.path.join(diretorio_base, "Exportar_Tarefas_ActivityWatch.py")
+
+        if not os.path.exists(caminho_script):
+            messagebox.showerror("Arquivo não encontrado", "O arquivo 'Exportar_Tarefas_ActivityWatch.py' não foi encontrado na pasta!")
             return
 
         self.btn_aw.config(state="disabled", text="⏳ Consultando...")
@@ -423,11 +426,7 @@ class AppPolare(tk.Tk):
                 if self.gemini_key:
                     env["GEMINI_API_KEY"] = self.gemini_key
 
-                diretorio_base = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else os.getcwd()
-                if os.path.exists(os.path.join(diretorio_base, "exportar_semana.py")):
-                    cmd = [sys.executable, "exportar_semana.py"]
-                else:
-                    cmd = ["node", "exportar-semana.mjs"]
+                cmd = [sys.executable, caminho_script]
 
                 proc = subprocess.Popen(
                     cmd,

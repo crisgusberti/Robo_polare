@@ -14,7 +14,7 @@ python -c "import selenium, webdriver_manager" >nul 2>&1
 if errorlevel 1 goto install_deps
 
 :run_bot
-python polare_selenium.py
+python Robo_Polare.py
 goto end
 
 :install_deps

@@ -3,9 +3,9 @@ Como Utilizar o Robô Polare & Extração do ActivityWatch
 
 Módulo 1: Geração Automática das Tarefas via ActivityWatch
 ----------------------------------------------------------
-O script "exportar-semana.mjs" consulta a API local do ActivityWatch (http://localhost:5600/api/0),
+O script "Exportar_Tarefas_ActivityWatch.py" consulta a API local do ActivityWatch (http://localhost:5600/api/0),
 filtra as janelas de trabalho dos últimos 7 dias, descarta ruídos pessoais e de sistema,
-consolida as tarefas com a IA Gemini (gemini-2.5-flash) seguindo rigorosamente o padrão IFRS
+consolida as tarefas com a IA Gemini (gemini-3.8-flash) seguindo rigorosamente o padrão IFRS
 ("- ...;") e grava diretamente no arquivo "Tarefas da Semana.txt".
 
 Ao finalizar, ele emite uma Notificação Nativa no Windows 11 com som para você apenas
@@ -13,25 +13,24 @@ abrir o TXT, revisar e confirmar!
 
 Como rodar a exportação:
 1. Pelo arquivo .bat:
-   Dois cliques em "Exportar Tarefas ActivityWatch.bat"
+   Dois cliques em "Exportar_Tarefas_ActivityWatch.bat"
 2. Pelo App Gráfico:
-   Abra "app_polare.py" e clique no botão azul "⚡ Gerar do ActivityWatch".
+   Abra "Robo_Polare.py" e clique no botão azul "⚡ Gerar do ActivityWatch".
 3. Agendador de Tarefas do Windows (Toda sexta-feira às 17h):
    No PowerShell como Administrador:
-   Register-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Action (New-ScheduledTaskAction -Execute "node" -Argument "exportar-semana.mjs" -WorkingDirectory "$PWD") -Trigger (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Friday -At 5pm)
+   Register-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Action (New-ScheduledTaskAction -Execute "python" -Argument "Exportar_Tarefas_ActivityWatch.py" -WorkingDirectory "$PWD") -Trigger (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Friday -At 5pm)
 
 
 Módulo 2: Importação e Lançamento Automático no Polare
 ------------------------------------------------------
 Assim que revisar o arquivo "Tarefas da Semana.txt", execute a automação:
 
-Opção A: Dois cliques no Windows (Robo Polare Selenium.bat)
-Dê dois cliques no arquivo. Ele faz login, seleciona o vínculo de servidor (2011656),
-preenche os campos do formulário, remove a sobreposição do calendário, insere as subtarefas
-com progresso em tempo real no console e submete a entrega.
+Opção A: Dois cliques no Windows (Robo_Polare.bat)
+Dê dois cliques no arquivo. Ele abre a interface gráfica onde você pode conferir tudo
+e disparar a automação completa.
 
-Opção B: Interface Desktop (app_polare.py)
-Execute "python app_polare.py". Você pode configurar suas credenciais (Usuário, Senha e Chave Gemini)
+Opção B: Interface Desktop (Robo_Polare.py)
+Execute "python Robo_Polare.py". Você pode configurar suas credenciais (Usuário, Senha e Chave Gemini)
 no botão "🔑 Definir Usuário / Senha", clicar em "⚡ Gerar do ActivityWatch" e depois em
 "🚀 INICIAR AUTOMAÇÃO COMPLETA".
 
