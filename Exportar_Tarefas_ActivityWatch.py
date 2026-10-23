@@ -135,11 +135,12 @@ REGISTROS BRUTOS DO ACTIVITYWATCH DA SEMANA:
 {log_bruto}
 """
 
-    modelos = ["gemini-3.8-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+    modelos = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash", "gemini-3.1-flash-lite"]
     dados = None
     ultimo_erro = None
 
     for modelo in modelos:
+        print(f"   -> Conectando ao modelo: {modelo}...", flush=True)
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={api_key}"
         payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
 
