@@ -11,6 +11,7 @@ Zero dependências externas! Utiliza apenas a biblioteca padrão do Python:
 import os
 import sys
 import json
+import time
 import subprocess
 from datetime import datetime, timedelta
 import urllib.request
@@ -134,16 +135,42 @@ REGISTROS BRUTOS DO ACTIVITYWATCH DA SEMANA:
 {log_bruto}
 """
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={api_key}"
-    payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
-    req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+    modelos = ["gemini-3.8-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+    dados = None
+    ultimo_erro = None
 
-    try:
-        with urllib.request.urlopen(req, timeout=40) as resp:
-            dados = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        corpo = e.read().decode("utf-8")
-        raise RuntimeError(f"Erro na API do Gemini ({e.code}): {corpo}") from e
+    for modelo in modelos:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={api_key}"
+        payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
+
+        for tentativa in range(1, 4):
+            req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=45) as resp:
+                    dados = json.loads(resp.read().decode("utf-8"))
+                    break
+            except urllib.error.HTTPError as e:
+                corpo = e.read().decode("utf-8")
+                ultimo_erro = f"HTTP {e.code}: {corpo}"
+                if e.code in (503, 429) and tentativa < 3:
+                    tempo_espera = tentativa * 3
+                    print(f"   ⚠️ Modelo {modelo} em alta demanda (503). Aguardando {tempo_espera}s para tentar novamente ({tentativa}/3)...", flush=True)
+                    time.sleep(tempo_espera)
+                    continue
+                else:
+                    break
+            except Exception as e:
+                ultimo_erro = str(e)
+                break
+
+        if dados and "candidates" in dados and len(dados["candidates"]) > 0:
+            break
+
+    if not dados or "candidates" not in dados:
+        raise RuntimeError(
+            f"Erro na API do Gemini: Os servidores do Google estão temporariamente sobrecarregados (alta demanda). "
+            f"Detalhes: {ultimo_erro}\nPor favor, aguarde cerca de 1 ou 2 minutos e tente novamente."
+        )
 
     texto = ""
     try:
