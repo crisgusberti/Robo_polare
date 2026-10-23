@@ -12,15 +12,36 @@ import os
 import sys
 import json
 import time
+import traceback
 import subprocess
 from datetime import datetime, timedelta
 import urllib.request
 import urllib.error
 
+# Força o diretório de trabalho a ser a pasta onde o script reside
+BASE_DIR = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else os.getcwd()
+if BASE_DIR:
+    try:
+        os.chdir(BASE_DIR)
+    except Exception:
+        pass
+
 AW_URL = "http://localhost:5600/api/0"
 ARQUIVO_SAIDA = "Tarefas da Semana.txt"
 ARQUIVO_LOG_BRUTO = "resumo-semana.txt"
+ARQUIVO_LOG_EXECUCAO = "execucao_activitywatch.log"
 ARQUIVO_CONFIG = "config_acesso.json"
+
+
+def registrar_log(msg):
+    """Exibe no console e grava no arquivo 'execucao_activitywatch.log' para diagnóstico."""
+    print(msg, flush=True)
+    try:
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with open(ARQUIVO_LOG_EXECUCAO, "a", encoding="utf-8") as f:
+            f.write(f"[{ts}] {msg}\n")
+    except Exception:
+        pass
 
 
 def obter_chave_gemini():
@@ -220,52 +241,55 @@ def enviar_notificacao_windows(titulo, mensagem):
 
 
 def main():
-    print("=" * 60)
-    print("🤖 ROBÔ POLARE - EXPORTAÇÃO DO ACTIVITYWATCH (PYTHON PURO)")
-    print("=" * 60)
+    registrar_log("=" * 60)
+    registrar_log("🤖 ROBÔ POLARE - EXPORTAÇÃO DO ACTIVITYWATCH (PYTHON PURO)")
+    registrar_log(f"Início da execução: {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}")
+    registrar_log(f"Pasta de trabalho: {os.getcwd()}")
+    registrar_log("=" * 60)
 
     try:
         api_key = obter_chave_gemini()
         if not api_key:
-            print("⚠️ Chave do Gemini não configurada!")
-            print("   Dica: Configure no app_polare.py ('🔑 Definir Usuário / Senha') ou no config_acesso.json.")
+            registrar_log("⚠️ Chave do Gemini não configurada!")
+            registrar_log("   Dica: Configure no Robo_Polare.py ('🔑 Definir Usuário / Senha') ou no config_acesso.json.")
 
-        print("\n1. Consultando ActivityWatch (últimos 7 dias)...")
+        registrar_log("\n1. Consultando ActivityWatch (últimos 7 dias)...")
         log_bruto = obter_dados_activitywatch()
 
         if not log_bruto.strip():
-            print("⚠️ Nenhum registro com mais de 60 segundos foi encontrado nos últimos 7 dias.")
+            registrar_log("⚠️ Nenhum registro com mais de 60 segundos foi encontrado nos últimos 7 dias.")
             return
 
         with open(ARQUIVO_LOG_BRUTO, "w", encoding="utf-8") as f:
             f.write(log_bruto)
-        print(f"   ✅ Logs coletados com sucesso (backup em '{ARQUIVO_LOG_BRUTO}').")
+        registrar_log(f"   ✅ Logs coletados com sucesso (backup em '{ARQUIVO_LOG_BRUTO}').")
 
-        print("\n2. Consolidando tarefas com IA Gemini (gemini-3.8-flash)...")
+        registrar_log("\n2. Consolidando tarefas com IA Gemini...")
         relatorio = gerar_relatorio_com_gemini(log_bruto, api_key)
 
-        print(f"\n3. Salvando tarefas consolidadas em '{ARQUIVO_SAIDA}'...")
+        registrar_log(f"\n3. Salvando tarefas consolidadas em '{ARQUIVO_SAIDA}'...")
         with open(ARQUIVO_SAIDA, "w", encoding="utf-8") as f:
             f.write(relatorio + "\n")
-        print(f"   ✅ Arquivo '{ARQUIVO_SAIDA}' atualizado com sucesso!")
+        registrar_log(f"   ✅ Arquivo '{ARQUIVO_SAIDA}' atualizado com sucesso!")
 
         total_linhas = len([l for l in relatorio.split("\n") if l.strip().startswith("-")])
-        print(f"   📊 Total de entregas/subtarefas geradas: {total_linhas}")
+        registrar_log(f"   📊 Total de entregas/subtarefas geradas: {total_linhas}")
 
-        print("\n4. Disparando notificação no Windows...")
+        registrar_log("\n4. Disparando notificação no Windows...")
         enviar_notificacao_windows(
             "Robô Polare - Tarefas da Semana Prontas!",
             f"{total_linhas} tarefas foram consolidadas do ActivityWatch e salvas no TXT. Abra para revisar!"
         )
-        print("   ✅ Notificação emitida com sucesso.")
+        registrar_log("   ✅ Notificação emitida com sucesso.")
 
-        print("\n" + "=" * 60)
-        print("🎉 Rotina finalizada com sucesso!")
-        print(f"👉 Próximo passo: Abra '{ARQUIVO_SAIDA}', revise e execute o Robô Polare.")
-        print("=" * 60)
+        registrar_log("\n" + "=" * 60)
+        registrar_log("🎉 Rotina finalizada com sucesso!")
+        registrar_log(f"👉 Próximo passo: Abra '{ARQUIVO_SAIDA}', revise e execute o Robô Polare.")
+        registrar_log("=" * 60 + "\n")
 
     except Exception as e:
-        print(f"\n❌ Erro ao executar a rotina: {e}")
+        registrar_log(f"\n❌ Erro ao executar a rotina: {e}")
+        registrar_log(traceback.format_exc())
         enviar_notificacao_windows("Robô Polare - Erro na Exportação", str(e))
         sys.exit(1)
 

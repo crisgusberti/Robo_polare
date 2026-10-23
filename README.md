@@ -31,11 +31,12 @@ Solução integrada para servidores do IFRS (Reitoria / Coordenadoria de Registr
 - **Agendamento no Windows (Sexta-feira às 17h):**
   Abra o PowerShell na pasta do projeto e execute:
   ```powershell
-  Unregister-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Confirm:$false -ErrorAction SilentlyContinue
-  $acao = New-ScheduledTaskAction -Execute "python" -Argument "Exportar_Tarefas_ActivityWatch.py" -WorkingDirectory "$PWD"
+  $pythonExe = (Get-Command python).Source
+  $acao = New-ScheduledTaskAction -Execute $pythonExe -Argument "Exportar_Tarefas_ActivityWatch.py" -WorkingDirectory "$PWD"
   $gatilho = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Friday -At 5pm
-  Register-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Action $acao -Trigger $gatilho -Description "Exporta tarefas do ActivityWatch com Gemini toda sexta-feira às 17h"
+  Register-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Action $acao -Trigger $gatilho -Description "Exporta tarefas do ActivityWatch com Gemini toda sexta-feira às 17h" -Force
   ```
+- **Log de execução:** O histórico detalhado de cada execução (data, hora, status e erros) é gravado automaticamente em `execucao_activitywatch.log`.
 
 ---
 
