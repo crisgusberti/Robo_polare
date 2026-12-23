@@ -1,49 +1,49 @@
-Como Utilizar o Robô Polare & Extração do ActivityWatch
-=========================================================
+Como Utilizar o Robô Polare (v2.0) - Guia Rápido
+=================================================
 
-Módulo 1: Geração Automática das Tarefas via ActivityWatch
-----------------------------------------------------------
-O script "Exportar_Tarefas_ActivityWatch.py" consulta a API local do ActivityWatch (http://localhost:5600/api/0),
-filtra as janelas de trabalho dos últimos 7 dias, descarta ruídos pessoais e de sistema,
-consolida as tarefas com a IA Gemini (gemini-3.8-flash) seguindo rigorosamente o padrão IFRS
-("- ...;") e grava diretamente no arquivo "Tarefas da Semana.txt".
+1. INSTALAÇÃO
+-------------
+- Dê dois cliques em "Instalador_RoboPolare.exe".
+- Se aparecer a janela de administrador (UAC), solicite a validação da TI.
+  O instalador registra o ActivityWatch para todos os usuários (HKLM),
+  garantindo que funcione corretamente no seu login do Windows.
+- Deixe marcadas as opções:
+  [x] Criar atalho na Área de Trabalho
+  [x] Iniciar o monitoramento ActivityWatch automaticamente com o Windows
 
-Ao finalizar, ele emite uma Notificação Nativa no Windows 11 com som para você apenas
-abrir o TXT, revisar e confirmar!
+2. PRIMEIRA EXECUÇÃO (ASSISTENTE EM 4 PASSOS)
+---------------------------------------------
+Ao abrir o Robô Polare pelo atalho, o assistente vai guiar você em 4 etapas:
+  Passo 1: Credenciais do Polare (usuário e senha institucional).
+  Passo 2: Chave da API Gemini (para consolidar as atividades).
+  Passo 3: Parâmetros da sua lotação (vínculo/matrícula, processo e atividade).
+  Passo 4: Agendamento semanal automático (toda sexta-feira, silencioso).
 
-Como rodar a exportação:
-1. Pelo arquivo .bat:
-   Dois cliques em "Exportar_Tarefas_ActivityWatch.bat"
-2. Pelo App Gráfico:
-   Abra "Robo_Polare.py" e clique no botão azul "⚡ Gerar do ActivityWatch".
-3. Agendador de Tarefas do Windows (Execução Silenciosa toda sexta-feira às 17h):
-   No PowerShell dentro da pasta do projeto, execute:
-   $pythonExe = (Get-Command python).Source
-   $pythonwExe = $pythonExe -replace 'python\.exe$', 'pythonw.exe'
-   if (-not (Test-Path $pythonwExe)) { $pythonwExe = $pythonExe }
-   $acao = New-ScheduledTaskAction -Execute $pythonwExe -Argument "Exportar_Tarefas_ActivityWatch.py" -WorkingDirectory "$PWD"
-   $gatilho = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Friday -At 5pm
-   Register-ScheduledTask -TaskName "RoboPolare_ActivityWatch" -Action $acao -Trigger $gatilho -Description "Exporta tarefas do ActivityWatch com Gemini silenciosamente toda sexta-feira às 17h" -Force
+3. ROTINA SEMANAL: COLETA E LANÇAMENTO
+--------------------------------------
+1) Clique em "Gerar do ActivityWatch" para consolidar as atividades da semana
+   no arquivo "Tarefas da Semana.txt".
+2) Revise o texto gerado e faça os ajustes que desejar.
+3) Clique em "Iniciar Automação Completa" para lançar a entrega no Polare.
 
-   Nota: A execução roda 100% silenciosa em segundo plano (sem janelas pretas). O log completo fica salvo em "execucao_activitywatch.log".
+4. DÚVIDAS FREQUENTES (FAQ)
+---------------------------
+- Onde ficam salvas minhas credenciais?
+  Localmente no seu computador, no arquivo "config_acesso.json". Elas nunca
+  são enviadas para repositórios externos.
 
+- O ActivityWatch não apareceu na bandeja do relógio. E agora?
+  Procure por "ActivityWatch" no Menu Iniciar ou verifique se o programa
+  foi instalado em "{app}\activitywatch\aw-qt.exe".
 
-Módulo 2: Importação e Lançamento Automático no Polare
-------------------------------------------------------
-Assim que revisar o arquivo "Tarefas da Semana.txt", execute a automação:
+- Como desinstalar?
+  Configurações do Windows > Aplicativos > "Robô Polare" > Desinstalar.
+  A tarefa agendada "RoboPolare_ColetaSemanal" é removida automaticamente.
 
-Opção A: Dois cliques no Windows (Robo_Polare.bat)
-Dê dois cliques no arquivo. Ele abre a interface gráfica onde você pode conferir tudo
-e disparar a automação completa.
-
-Opção B: Interface Desktop (Robo_Polare.py)
-Execute "python Robo_Polare.py". Você pode configurar suas credenciais (Usuário, Senha e Chave Gemini)
-no botão "🔑 Definir Usuário / Senha", clicar em "⚡ Gerar do ActivityWatch" e depois em
-"🚀 INICIAR AUTOMAÇÃO COMPLETA".
-
-
-Segurança e Arquivo de Configuração
------------------------------------
-Seus dados de acesso (usuário, senha e chave Gemini) ficam salvos localmente em:
-"config_acesso.json"
-Este arquivo está no .gitignore e NUNCA é enviado ao GitHub.
+5. PARA DESENVOLVEDORES
+-----------------------
+- Executar pelo código-fonte:
+    python -m pip install -r requirements-dev.txt
+    python Robo_Polare.py
+- Gerar instalador completo (download AW + testes + PyInstaller + Inno Setup):
+    .\build\build_all.ps1

@@ -1,26 +1,27 @@
-# Arquivos de credenciais e senhas locais (NUNCA commitados no Git)
+# Arquivos de credenciais, dados locais e logs (NUNCA commitados no Git)
 config_acesso.json
 credenciais.json
 *.credentials*
+Tarefas da Semana.txt
+resumo-semana.txt
+*.log
 
 # Ambiente Python
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
 
-# Arquivos de infraestrutura web do Google AI Studio (NÃO commitar no seu repositório Python)
-node_modules/
+# Artefatos de build e empacotamento
 dist/
-src/
-server.ts
-index.html
-package.json
-package-lock.json
-tsconfig.json
-vite.config.ts
-metadata.json
+build/pyinstaller/
+build/deps/
+
+# Outros arquivos locais / sistema
 .env*
-.aistudio/
 .DS_Store
-*.log
+Thumbs.db
 *.lock
 *.lockb
