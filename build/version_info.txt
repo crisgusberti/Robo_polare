@@ -1,0 +1,33 @@
+# UTF-8
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=(2, 0, 1, 0),
+    prodvers=(2, 0, 1, 0),
+    mask=0x3f,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo(
+      [
+        StringTable(
+          '041604B0',
+          [
+            StringStruct('CompanyName', 'IFRS - Automacao de Entregas (Codigo Aberto)'),
+            StringStruct('FileDescription', 'Robo Polare - Assistente de Entregas IFRS'),
+            StringStruct('FileVersion', '2.0.1.0'),
+            StringStruct('InternalName', 'RoboPolare'),
+            StringStruct('LegalCopyright', 'Codigo Aberto - Servidores IFRS'),
+            StringStruct('OriginalFilename', 'RoboPolare.exe'),
+            StringStruct('ProductName', 'Robo Polare'),
+            StringStruct('ProductVersion', '2.0.1.0')
+          ]
+        )
+      ]
+    ),
+    VarFileInfo([VarStruct('Translation', [1046, 1200])])
+  ]
+)

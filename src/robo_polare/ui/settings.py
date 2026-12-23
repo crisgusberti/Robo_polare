@@ -106,11 +106,7 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
         self.var_meet = ctk.BooleanVar(value=cfg.usar_padrao_meet)
         self.var_chat = ctk.BooleanVar(value=cfg.usar_padrao_chat)
 
-        self.var_agendamento_ativo = ctk.BooleanVar(value=cfg.agendamento_ativo)
-        self.var_agendamento_dia = ctk.StringVar(
-            value=DIAS_SEMANA_PT.get(cfg.agendamento_dia, "Sexta-feira")
-        )
-        self.var_agendamento_hora = ctk.StringVar(value=cfg.agendamento_hora or "16:30")
+        self.var_coleta_auto = ctk.BooleanVar(value=cfg.coleta_automatica_ao_abrir)
 
         self.title("Configurações — Robô Polare")
         self.configure(fg_color=BG_APP)
@@ -148,7 +144,7 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
 
         tab_conta = self.tabs.add("1. Conta & Polare")
         tab_ia = self.tabs.add("2. IA & Perfil do Setor")
-        tab_sistema = self.tabs.add("3. Agendamento & Sistema")
+        tab_sistema = self.tabs.add("3. Automação & Sistema")
 
         self._montar_aba_conta(tab_conta)
         self._montar_aba_ia(tab_ia)
@@ -559,32 +555,24 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
 
         ctk.CTkSwitch(
             s_in,
-            text="📅 Coletar minhas tarefas automaticamente toda semana",
-            variable=self.var_agendamento_ativo,
+            text="⚡ Coletar e resumir tarefas automaticamente na 1ª abertura do dia",
+            variable=self.var_coleta_auto,
             font=fonte(13, "bold"),
             progress_color=PRIMARY,
-        ).pack(anchor="w", pady=(0, 12))
+        ).pack(anchor="w", pady=(0, 8))
 
-        row = ctk.CTkFrame(s_in, fg_color="transparent")
-        row.pack(fill="x", pady=(0, 8))
-        ctk.CTkLabel(row, text="Dia:", font=fonte(12), text_color=TEXT_SECONDARY).pack(side="left", padx=(0, 8))
-        ctk.CTkOptionMenu(row, variable=self.var_agendamento_dia, values=DIAS_LISTA_PT, width=170, height=34, fg_color=BG_INPUT, button_color=NEUTRAL_BTN).pack(side="left", padx=(0, 20))
-        ctk.CTkLabel(row, text="Hora (HH:MM):", font=fonte(12), text_color=TEXT_SECONDARY).pack(side="left", padx=(0, 8))
-        ctk.CTkEntry(row, textvariable=self.var_agendamento_hora, width=90, height=34, fg_color=BG_INPUT, justify="center").pack(side="left")
-
-        ativo_no_windows = consultar_agendamento()
-        status_txt = (
-            "🟢 Tarefa agendada ativa no Windows."
-            if ativo_no_windows
-            else "⚪ Nenhuma tarefa agendada registrada no Windows."
-        )
         ctk.CTkLabel(
             s_in,
-            text=status_txt,
+            text=(
+                "Ao abrir o Robô Polare pela primeira vez no dia, ele já consulta o ActivityWatch "
+                "e atualiza sua lista de entregas automaticamente (100% compatível com o Windows Defender)."
+            ),
             font=fonte(12),
-            text_color=PRIMARY_BRIGHT if ativo_no_windows else TEXT_MUTED,
+            text_color=TEXT_SECONDARY,
+            justify="left",
+            wraplength=680,
             anchor="w",
-        ).pack(fill="x", pady=(6, 0))
+        ).pack(fill="x")
 
         sys_card = criar_card(inner, fg_color=BG_CARD_ALT)
         sys_card.pack(fill="x")
@@ -677,20 +665,8 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
         cfg.usar_padrao_chat = bool(self.var_chat.get())
         cfg.instrucoes_extras = self.txt_instrucoes.get("1.0", "end").strip()
 
-        cfg.agendamento_ativo = bool(self.var_agendamento_ativo.get())
-        cfg.agendamento_dia = DIA_PT_PARA_CODIGO.get(self.var_agendamento_dia.get(), "FRI")
-        cfg.agendamento_hora = self.var_agendamento_hora.get().strip() or "16:30"
-
-        if cfg.agendamento_ativo:
-            ok, msg = ativar_agendamento(cfg.agendamento_dia, cfg.agendamento_hora)
-            if not ok:
-                messagebox.showwarning(
-                    "Aviso no Agendamento",
-                    f"As configurações foram salvas, mas houve um problema ao registrar o agendamento no Windows:\n\n{msg}",
-                    parent=self,
-                )
-        else:
-            desativar_agendamento()
+        cfg.coleta_automatica_ao_abrir = bool(self.var_coleta_auto.get())
+        cfg.agendamento_ativo = False
 
         salvar_config(cfg)
         if self.on_salvar is not None:

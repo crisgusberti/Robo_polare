@@ -1,4 +1,4 @@
-# Robô Polare (IFRS) — v2.0
+# Robô Polare (IFRS) — v2.0.1
 
 Aplicativo desktop para servidores do IFRS que automatiza duas etapas da rotina semanal:
 1. **Coleta e consolidação inteligente:** lê as atividades da semana no **ActivityWatch** (`http://localhost:5600/api/0`), filtra ruídos, consolida com IA **Gemini** e salva em `Tarefas da Semana.txt`.
@@ -17,23 +17,23 @@ Aplicativo desktop para servidores do IFRS que automatiza duas etapas da rotina 
 
 ### 2. Assistente de Primeira Execução (4 passos)
 Ao abrir o **Robô Polare** pela primeira vez, siga o assistente:
-1. **Credenciais do Polare:** informe seu usuário e senha institucional (salvos localmente).
-2. **Chave da API Gemini:** informe sua chave para consolidação das tarefas.
-3. **Parâmetros da Lotação:** revise/ajuste matrícula, processo e atividade.
-4. **Agendamento Semanal (opcional):** ative a coleta automática silenciosa toda sexta-feira (`RoboPolare_ColetaSemanal`).
+1. **Monitoramento (ActivityWatch):** verifica se o ActivityWatch está ativo (e permite iniciá-lo com 1 clique).
+2. **Conta Polare (Descoberta Automática):** faz login no Polare e descobre automaticamente seu **Vínculo**, **Processo** e **Atividade** reais.
+3. **Resumo das Tarefas (IA ou Local):** escolha entre **IA Gemini** (com guia rápido e botão de teste da chave) ou **Resumo Local Automático (Sem IA)** e informe seu setor e e-mails institucionais.
+4. **Coleta Automática ao Abrir:** opção para já coletar e resumir suas tarefas automaticamente na primeira abertura do dia (sem criar tarefas em segundo plano no Windows, evitando alertas do Windows Defender).
 
 ### 3. Rotina Semanal (Coleta e Lançamento)
-1. Clique em **Gerar do ActivityWatch** para consolidar os últimos 7 dias em `Tarefas da Semana.txt`.
-2. Revise o texto gerado (ajuste qualquer item se necessário).
-3. Clique em **Iniciar Automação Completa** para lançar no Polare.
+1. Selecione o período (*Semana atual* ou *Semana passada* — sugerida automaticamente às segundas e terças) e clique em **1. Coletar Tarefas do ActivityWatch** (ou deixe a coleta automática de abertura preencher).
+2. Revise a lista no editor visual integrado (adicione, edite ou exclua linhas livremente).
+3. Clique em **2. Lançar Entrega no Polare** para preencher tudo no Chrome ou Edge e confirmar o envio.
 
 ### Perguntas Frequentes (FAQ)
 - **Onde ficam minhas senhas?**
-  Apenas no seu computador, no arquivo local `config_acesso.json` (ignorado pelo Git).
+  Apenas no seu computador, em `%APPDATA%\RoboPolare\config.json`, criptografadas com **Windows DPAPI** (vinculadas ao seu login do Windows).
 - **O ActivityWatch não está rodando. O que fazer?**
-  Abra `ActivityWatch` no Menu Iniciar ou reinicie o computador se a opção de início automático estiver marcada.
+  Clique no botão **Iniciar** ao lado do indicador no topo do próprio Robô Polare.
 - **Como desinstalar?**
-  Pelo Painel de Controle / Configurações do Windows → Aplicativos → **Robô Polare**. O desinstalador encerra o app e remove a tarefa agendada `RoboPolare_ColetaSemanal`.
+  Pelo Painel de Controle / Configurações do Windows → Aplicativos → **Robô Polare**.
 
 ---
 

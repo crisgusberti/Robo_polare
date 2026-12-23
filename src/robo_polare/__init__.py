@@ -1,3 +1,3 @@
-"""Pacote principal do Robô Polare."""
+"""Pacote principal do Robô Polare v2."""
 
-__version__ = "2.0.0"
+__version__ = "2.0.1"

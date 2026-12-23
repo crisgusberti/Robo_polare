@@ -37,6 +37,8 @@ class AppConfig:
     usar_padrao_meet: bool = True
     usar_padrao_chat: bool = True
     instrucoes_extras: str = ""
+    coleta_automatica_ao_abrir: bool = True
+    ultima_coleta_automatica: str = ""
     agendamento_ativo: bool = False
     agendamento_dia: str = "FRI"  # MON, TUE, WED, THU, FRI, SAT, SUN
     agendamento_hora: str = "16:30"

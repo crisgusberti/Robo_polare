@@ -115,12 +115,8 @@ class WizardConfiguracao(ctk.CTkToplevel):
         self.var_meet = ctk.BooleanVar(value=cfg.usar_padrao_meet)
         self.var_chat = ctk.BooleanVar(value=cfg.usar_padrao_chat)
 
-        # Passo 4: Agendamento
-        self.var_agendamento_ativo = ctk.BooleanVar(value=cfg.agendamento_ativo)
-        self.var_agendamento_dia = ctk.StringVar(
-            value=DIAS_SEMANA_PT.get(cfg.agendamento_dia, "Sexta-feira")
-        )
-        self.var_agendamento_hora = ctk.StringVar(value=cfg.agendamento_hora or "16:30")
+        # Passo 4: Coleta Automática ao Abrir
+        self.var_coleta_auto = ctk.BooleanVar(value=cfg.coleta_automatica_ao_abrir)
 
         self.title("Assistente de Configuração — Robô Polare")
         self.configure(fg_color=BG_APP)
@@ -996,14 +992,14 @@ class WizardConfiguracao(ctk.CTkToplevel):
         )
 
     # ------------------------------------------------------------------
-    # Passo 4 — Automação Semanal (Opcional)
+    # Passo 4 — Coleta Automática Inteligente
     # ------------------------------------------------------------------
     def _criar_passo_4(self) -> ctk.CTkFrame:
         frame = ctk.CTkFrame(self.container, fg_color="transparent")
 
         ctk.CTkLabel(
             frame,
-            text="4. Automação Semanal (Opcional)",
+            text="4. Coleta Automática ao Abrir o Aplicativo",
             font=fonte(20, "bold"),
             text_color=TEXT_PRIMARY,
             anchor="w",
@@ -1012,8 +1008,9 @@ class WizardConfiguracao(ctk.CTkToplevel):
         ctk.CTkLabel(
             frame,
             text=(
-                "Você pode deixar o Robô Polare consolidar suas tarefas automaticamente toda semana "
-                "e avisar com uma notificação do Windows quando estiver tudo pronto para revisar."
+                "Para sua praticidade e total compatibilidade com o antivírus do Windows, "
+                "o Robô Polare não precisa criar tarefas em segundo plano no sistema: "
+                "basta abri-lo quando quiser revisar e lançar sua semana."
             ),
             font=fonte(13),
             text_color=TEXT_SECONDARY,
@@ -1029,47 +1026,34 @@ class WizardConfiguracao(ctk.CTkToplevel):
 
         ctk.CTkSwitch(
             c_inner,
-            text="📅 Coletar minhas tarefas automaticamente toda semana",
-            variable=self.var_agendamento_ativo,
+            text="⚡ Coletar e resumir minhas tarefas automaticamente na 1ª abertura do dia",
+            variable=self.var_coleta_auto,
             font=fonte(14, "bold"),
             progress_color=PRIMARY,
-        ).pack(anchor="w", pady=(0, 18))
+        ).pack(anchor="w", pady=(0, 10))
 
-        row = ctk.CTkFrame(c_inner, fg_color="transparent")
-        row.pack(fill="x", pady=(0, 16))
-
-        ctk.CTkLabel(row, text="Dia da semana:", font=fonte(13), text_color=TEXT_SECONDARY).pack(side="left", padx=(0, 10))
-        ctk.CTkOptionMenu(
-            row,
-            variable=self.var_agendamento_dia,
-            values=DIAS_LISTA_PT,
-            width=180,
-            height=36,
-            fg_color=BG_INPUT,
-            button_color=NEUTRAL_BTN,
-            font=fonte(13),
-        ).pack(side="left", padx=(0, 26))
-
-        ctk.CTkLabel(row, text="Horário (HH:MM):", font=fonte(13), text_color=TEXT_SECONDARY).pack(side="left", padx=(0, 10))
-        ctk.CTkEntry(
-            row,
-            textvariable=self.var_agendamento_hora,
-            width=100,
-            height=36,
-            fg_color=BG_INPUT,
-            border_color=BORDER_SUBTLE,
-            font=fonte(13),
-            justify="center",
-        ).pack(side="left")
+        ctk.CTkLabel(
+            c_inner,
+            text=(
+                "Com essa opção ativa, sempre que você abrir o Robô Polare (por exemplo na sexta-feira "
+                "à tarde ou na segunda-feira de manhã), ele já consulta o ActivityWatch e monta sua "
+                "lista de entregas automaticamente para você apenas revisar e clicar em Lançar."
+            ),
+            font=fonte(12),
+            text_color=TEXT_SECONDARY,
+            justify="left",
+            wraplength=710,
+            anchor="w",
+        ).pack(fill="x")
 
         info = criar_card(frame, fg_color=BG_CARD_ALT)
         info.pack(fill="x", pady=(18, 0))
         ctk.CTkLabel(
             info,
             text=(
-                "💡 Se o computador estiver desligado nesse horário, a coleta roda automaticamente "
-                "assim que você ligá-lo!\n"
-                "Você poderá ligar, desligar ou mudar esse horário a qualquer momento em Configurações."
+                "💡 Lembrete: quem monitora suas janelas durante a semana é o ActivityWatch "
+                "(que fica ativo discretamente perto do relógio do Windows).\n"
+                "Você poderá alterar qualquer opção depois clicando em ⚙️ Configurações."
             ),
             font=fonte(12),
             text_color=TEXT_SECONDARY,
@@ -1171,26 +1155,14 @@ class WizardConfiguracao(ctk.CTkToplevel):
         cfg.usar_padrao_chat = bool(self.var_chat.get())
         cfg.instrucoes_extras = self.txt_instrucoes.get("1.0", "end").strip()
 
-        # Agendamento
-        cfg.agendamento_ativo = bool(self.var_agendamento_ativo.get())
-        cfg.agendamento_dia = DIA_PT_PARA_CODIGO.get(self.var_agendamento_dia.get(), "FRI")
-        cfg.agendamento_hora = self.var_agendamento_hora.get().strip() or "16:30"
+        # Coleta automática ao abrir
+        cfg.coleta_automatica_ao_abrir = bool(self.var_coleta_auto.get())
+        cfg.agendamento_ativo = False
         return cfg
 
     def _concluir(self) -> None:
         self.btn_proximo.configure(state="disabled", text="Salvando...")
         cfg = self._coletar_config_atual()
-
-        if cfg.agendamento_ativo:
-            ok, msg = ativar_agendamento(cfg.agendamento_dia, cfg.agendamento_hora)
-            registrar_log(f"Agendamento wizard: {ok} - {msg}")
-            if not ok:
-                self.lbl_rodape_info.configure(
-                    text=f"⚠️ Aviso no agendamento: {msg[:55]}",
-                    text_color=WARNING,
-                )
-        else:
-            desativar_agendamento()
 
         cfg.onboarding_concluido = True
         salvar_config(cfg)

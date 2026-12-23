@@ -15,7 +15,7 @@ from robo_polare.activitywatch import (
     sugerir_chave_periodo_padrao,
     verificar_status_aw,
 )
-from robo_polare.config import AppConfig, carregar_config
+from robo_polare.config import AppConfig, carregar_config, salvar_config
 from robo_polare.paths import get_tasks_path, registrar_log
 from robo_polare.polare_bot import lancar_entrega_polare
 from robo_polare.summarizer import executar_coleta_e_resumo
@@ -148,6 +148,8 @@ class AppRoboPolare(ctk.CTk):
 
         if not self.cfg.onboarding_concluido:
             self.after(200, self._abrir_wizard)
+        elif self.cfg.coleta_automatica_ao_abrir:
+            self.after(600, self._verificar_coleta_automatica_abertura)
 
     # ------------------------------------------------------------------
     # Construção da Interface
@@ -1125,6 +1127,20 @@ class AppRoboPolare(ctk.CTk):
         self.cfg = nova_cfg
         self._atualizar_cabecalho_e_alvo()
         self._log("Configurações atualizadas.")
+
+    def _verificar_coleta_automatica_abertura(self) -> None:
+        if self._fechado or self._ocupado or not self.cfg.coleta_automatica_ao_abrir:
+            return
+        hoje_iso = datetime.now().strftime("%Y-%m-%d")
+        if self.cfg.ultima_coleta_automatica == hoje_iso and self._tarefas:
+            return
+        self.cfg.ultima_coleta_automatica = hoje_iso
+        try:
+            salvar_config(self.cfg)
+        except Exception:
+            pass
+        self._log("Executando coleta automática da 1ª abertura do dia...")
+        self._iniciar_coleta_async()
 
     def _ao_fechar(self) -> None:
         self._fechado = True

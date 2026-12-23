@@ -3,7 +3,7 @@
 ; ou modo dev rápido sem ActivityWatch (quando build\deps\activitywatch não existe).
 
 #ifndef AppVersion
-  #define AppVersion "2.0.0"
+  #define AppVersion "2.0.1"
 #endif
 
 #ifndef BundleAW
@@ -56,14 +56,11 @@ Name: "{group}\Robô Polare"; Filename: "{app}\RoboPolare.exe"; IconFilename: "{
 Name: "{autodesktop}\Robô Polare"; Filename: "{app}\RoboPolare.exe"; IconFilename: "{app}\RoboPolare.exe"; Tasks: desktopicon
 
 [Run]
-; Remove automaticamente eventual tarefa legada da v1 (criada com privilégio de Admin)
-Filename: "schtasks.exe"; Parameters: "/Delete /TN RoboPolare_ActivityWatch /F"; Flags: runhidden
 Filename: "{app}\activitywatch\aw-qt.exe"; Flags: nowait runasoriginaluser skipifsilent; Check: ShouldStartBundledAW
 Filename: "{app}\RoboPolare.exe"; Description: "Abrir o Robô Polare agora"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
 Filename: "taskkill.exe"; Parameters: "/F /IM RoboPolare.exe"; Flags: runhidden; RunOnceId: "KillRoboPolare"
-Filename: "schtasks.exe"; Parameters: "/Delete /TN RoboPolare_ColetaSemanal /F"; Flags: runhidden; RunOnceId: "DeleteColetaTask"
 
 [Code]
 function IsSystemAWInstalled(): Boolean;

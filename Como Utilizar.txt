@@ -1,4 +1,4 @@
-Como Utilizar o Robô Polare (v2.0) - Guia Rápido
+Como Utilizar o Robô Polare (v2.0.1) - Guia Rápido
 =================================================
 
 1. INSTALAÇÃO
@@ -14,31 +14,29 @@ Como Utilizar o Robô Polare (v2.0) - Guia Rápido
 2. PRIMEIRA EXECUÇÃO (ASSISTENTE EM 4 PASSOS)
 ---------------------------------------------
 Ao abrir o Robô Polare pelo atalho, o assistente vai guiar você em 4 etapas:
-  Passo 1: Credenciais do Polare (usuário e senha institucional).
-  Passo 2: Chave da API Gemini (para consolidar as atividades).
-  Passo 3: Parâmetros da sua lotação (vínculo/matrícula, processo e atividade).
-  Passo 4: Agendamento semanal automático (toda sexta-feira, silencioso).
+  Passo 1: Verifica/inicia o monitoramento do ActivityWatch.
+  Passo 2: Login no Polare + descoberta automática de Vínculo, Processo e Atividade.
+  Passo 3: Escolha entre IA Gemini (com teste de chave) ou Resumo Local (sem IA).
+  Passo 4: Coleta automática inteligente na 1ª abertura do dia.
 
 3. ROTINA SEMANAL: COLETA E LANÇAMENTO
 --------------------------------------
-1) Clique em "Gerar do ActivityWatch" para consolidar as atividades da semana
-   no arquivo "Tarefas da Semana.txt".
-2) Revise o texto gerado e faça os ajustes que desejar.
-3) Clique em "Iniciar Automação Completa" para lançar a entrega no Polare.
+1) Clique em "1. Coletar Tarefas do ActivityWatch" (ou deixe a coleta automática
+   ao abrir carregar suas entregas).
+2) Revise a lista no editor visual integrado (adicione, edite ou remova itens).
+3) Clique em "2. Lançar Entrega no Polare" para preencher e confirmar no navegador.
 
 4. DÚVIDAS FREQUENTES (FAQ)
 ---------------------------
 - Onde ficam salvas minhas credenciais?
-  Localmente no seu computador, no arquivo "config_acesso.json". Elas nunca
-  são enviadas para repositórios externos.
+  Localmente no seu computador em "%APPDATA%\RoboPolare\config.json",
+  criptografadas com Windows DPAPI (vinculadas ao seu usuário do Windows).
 
-- O ActivityWatch não apareceu na bandeja do relógio. E agora?
-  Procure por "ActivityWatch" no Menu Iniciar ou verifique se o programa
-  foi instalado em "{app}\activitywatch\aw-qt.exe".
+- O ActivityWatch está parado. E agora?
+  Clique no botão "Iniciar" no topo do próprio Robô Polare.
 
 - Como desinstalar?
   Configurações do Windows > Aplicativos > "Robô Polare" > Desinstalar.
-  A tarefa agendada "RoboPolare_ColetaSemanal" é removida automaticamente.
 
 5. PARA DESENVOLVEDORES
 -----------------------
