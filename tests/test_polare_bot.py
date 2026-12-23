@@ -113,6 +113,29 @@ class TestFazerLoginSSO(unittest.TestCase):
 
         self.assertIn("incorretos", str(ctx.exception).lower())
 
+    def test_detecta_erro_500_no_servidor_sso(self) -> None:
+        driver = MagicMock()
+        driver.current_url = "https://autenticacao.ifrs.edu.br/authz-server/login/cas?ticket=ST-1"
+        driver.title = "HTTP Status 500 – Internal Server Error"
+        driver.page_source = "<h1>HTTP Status 500 – Internal Server Error</h1>"
+        driver.find_element.return_value = MagicMock()
+        driver.execute_script.return_value = False
+
+        with (
+            patch("robo_polare.polare_bot.WebDriverWait") as mock_wait_cls,
+            patch("robo_polare.polare_bot.time.sleep"),
+        ):
+            mock_wait_cls.return_value.until.return_value = MagicMock()
+            with self.assertRaises(RuntimeError) as ctx:
+                polare_bot.fazer_login_sso(
+                    driver,
+                    url_polare="https://polare.ifrs.edu.br/polare/",
+                    usuario="servidor.teste",
+                    senha="correta",
+                )
+
+        self.assertIn("erro 500", str(ctx.exception).lower())
+
 
 class TestNavegarParaNovaEntrega(unittest.TestCase):
     def test_lanca_erro_claro_quando_nao_ha_plano_ativo(self) -> None:

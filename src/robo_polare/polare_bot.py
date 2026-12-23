@@ -45,8 +45,20 @@ MENSAGEM_SEM_PLANO_ATIVO = (
     "no seu Polare. Verifique se o seu plano de trabalho atual já está "
     "homologado/em execução."
 )
+MENSAGEM_ERRO_SERVIDOR_SSO = (
+    "O servidor de autenticação do IFRS (autenticacao.ifrs.edu.br) retornou "
+    "Erro 500 interno da instituição. Sua senha foi aceita, mas o SSO do IFRS "
+    "está temporariamente instável — aguarde a normalização e tente novamente."
+)
 
 _TERMOS_ERRO_SSO = ("inválid", "invalid", "incorret", "invalid credentials")
+_TERMOS_ERRO_SERVIDOR = (
+    "http status 500",
+    "internal server error",
+    "502 bad gateway",
+    "503 service unavailable",
+    "504 gateway time-out",
+)
 
 
 @dataclass
@@ -177,6 +189,25 @@ def _detectar_erro_login_sso(driver: Any) -> bool:
         return False
 
 
+def _detectar_erro_servidor_sso(driver: Any) -> bool:
+    """Detecta páginas de erro 500/502/503/504 do Tomcat/proxy no SSO do IFRS."""
+    try:
+        titulo = (getattr(driver, "title", "") or "").lower()
+        if isinstance(titulo, str) and any(t in titulo for t in _TERMOS_ERRO_SERVIDOR):
+            return True
+    except Exception:
+        pass
+
+    try:
+        page_source = (getattr(driver, "page_source", "") or "")
+        if isinstance(page_source, str):
+            ps_lower = page_source.lower()
+            return any(t in ps_lower for t in _TERMOS_ERRO_SERVIDOR)
+    except Exception:
+        pass
+    return False
+
+
 def _extrair_vinculos(driver: Any) -> list[VinculoPolare]:
     """Extrai vínculos disponíveis a partir dos links ``/polare/vinculos/``."""
     try:
@@ -291,6 +322,7 @@ def fazer_login_sso(
     _log(log_cb, "Credenciais enviadas. Aguardando retorno do SSO...")
 
     autenticado = False
+    retentou_500 = False
     for _ in range(20):  # ~10 segundos
         url_atual = getattr(driver, "current_url", "") or ""
         if _esta_no_polare(url_atual):
@@ -298,6 +330,29 @@ def fazer_login_sso(
             break
         if _detectar_erro_login_sso(driver):
             raise RuntimeError(MENSAGEM_ERRO_CREDENCIAIS)
+        if _detectar_erro_servidor_sso(driver):
+            if not retentou_500:
+                retentou_500 = True
+                _log(
+                    log_cb,
+                    "Servidor SSO retornou Erro 500. Tentando reconexão automática...",
+                )
+                try:
+                    driver.get(url_polare)
+                    btn_retry = wait.until(
+                        EC.element_to_be_clickable(
+                            (
+                                By.CSS_SELECTOR,
+                                "a.link-auth, a[href*='/oauth2/authorization']",
+                            )
+                        )
+                    )
+                    btn_retry.click()
+                    time.sleep(1.5)
+                    continue
+                except Exception:
+                    pass
+            raise RuntimeError(MENSAGEM_ERRO_SERVIDOR_SSO)
         time.sleep(0.5)
 
     if not autenticado:
