@@ -58,12 +58,34 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Exibe a versão atual do aplicativo e encerra.",
     )
+    parser.add_argument(
+        "--testar-navegador",
+        action="store_true",
+        help=argparse.SUPPRESS,
+    )
     args = parser.parse_args(argv)
 
     if args.versao:
         if sys.stdout is not None:
             print(f"{APP_NAME} {APP_VERSION}")
         return 0
+
+    if args.testar_navegador:
+        try:
+            from selenium import webdriver
+            from selenium.webdriver.chrome.options import Options as ChromeOptions
+
+            opts = ChromeOptions()
+            opts.add_argument("--headless=new")
+            drv = webdriver.Chrome(options=opts)
+            nome = drv.capabilities.get("browserName", "chrome")
+            drv.get("about:blank")
+            drv.quit()
+            registrar_log(f"TESTE_NAVEGADOR_OK: {nome}")
+            return 0
+        except Exception as exc:
+            registrar_log(f"TESTE_NAVEGADOR_ERRO: {exc}")
+            return 1
 
     if args.exportar_silencioso:
         return executar_modo_silencioso()

@@ -8,17 +8,34 @@ spec_dir = Path(SPECPATH).resolve()
 project_root = spec_dir.parent
 
 ctk_datas, ctk_binaries, ctk_hiddenimports = collect_all("customtkinter")
+sel_datas, sel_binaries, sel_hiddenimports = collect_all("selenium")
+cert_datas, cert_binaries, cert_hiddenimports = collect_all("certifi")
 
-datas = [
-    (str(project_root / "assets" / "icon.ico"), "assets"),
-] + ctk_datas
+datas = (
+    [(str(project_root / "assets" / "icon.ico"), "assets")]
+    + ctk_datas
+    + sel_datas
+    + cert_datas
+)
 
-binaries = [] + ctk_binaries
+binaries = [] + ctk_binaries + sel_binaries + cert_binaries
 
-hiddenimports = [
-    "robo_polare",
-    "robo_polare.main",
-] + ctk_hiddenimports
+hiddenimports = (
+    [
+        "robo_polare",
+        "robo_polare.main",
+        "selenium.webdriver.chrome.webdriver",
+        "selenium.webdriver.chrome.service",
+        "selenium.webdriver.chrome.options",
+        "selenium.webdriver.edge.webdriver",
+        "selenium.webdriver.edge.service",
+        "selenium.webdriver.edge.options",
+        "selenium.webdriver.common.selenium_manager",
+    ]
+    + ctk_hiddenimports
+    + sel_hiddenimports
+    + cert_hiddenimports
+)
 
 a = Analysis(
     [str(project_root / "Robo_Polare.py")],

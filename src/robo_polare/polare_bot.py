@@ -14,6 +14,11 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 
 from selenium import webdriver
+import selenium.webdriver.chrome.service  # noqa: F401
+import selenium.webdriver.chrome.webdriver  # noqa: F401
+import selenium.webdriver.common.selenium_manager  # noqa: F401
+import selenium.webdriver.edge.service  # noqa: F401
+import selenium.webdriver.edge.webdriver  # noqa: F401
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.chrome.options import Options as ChromeOptions
 from selenium.webdriver.common.by import By
