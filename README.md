@@ -62,10 +62,24 @@ python -m pip install -r requirements-dev.txt
 python Robo_Polare.py
 ```
 
-### Build de Release (comando único)
-Para baixar o ActivityWatch offline, rodar testes, gerar `dist\RoboPolare\RoboPolare.exe` e compilar `dist\Instalador_RoboPolare.exe`:
+### Build de Release e Publicação Automática no GitHub
+
+Você tem **duas formas automatizadas** de publicar ou atualizar o `Instalador_RoboPolare.exe` nas Releases do GitHub (sem precisar apagar e anexar manualmente pelo navegador):
+
+#### Opção 1: 100% na Nuvem via GitHub Actions (Recomendado — leva ~5s no seu PC)
+O workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) compila o PyInstaller + ActivityWatch + Inno Setup nos servidores Windows do GitHub e cria/sobrescreve o instalador na Release automaticamente:
 ```powershell
-.\build\build_all.ps1
+.\build\publicar_release.ps1 -Modo Nuvem -Tag v2.0.1
+```
+
+#### Opção 2: Compilação Local + Upload Direto (`--clobber` via GitHub CLI)
+Para compilar localmente e já criar ou substituir o `.exe` da Release em um único comando:
+```powershell
+.\build\build_all.ps1 -PublishRelease -ReleaseTag v2.0.0
+```
+Ou, se o `dist\Instalador_RoboPolare.exe` já estiver compilado e você quiser apenas substituir o anexo da Release:
+```powershell
+.\build\publicar_release.ps1 -Modo Local -Tag v2.0.0
 ```
 
 Opções úteis para desenvolvimento rápido:

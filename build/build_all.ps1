@@ -1,6 +1,8 @@
 ﻿param(
     [switch]$SkipActivityWatchDownload,
-    [switch]$SkipInstaller
+    [switch]$SkipInstaller,
+    [switch]$PublishRelease,
+    [string]$ReleaseTag = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -130,6 +132,15 @@ if (-not $SkipInstaller) {
 
     $InstallerExe = Join-Path $RepoRoot "dist\Instalador_RoboPolare.exe"
     Write-Host "==> Build concluído com sucesso: $InstallerExe" -ForegroundColor Green
+
+    if ($PublishRelease) {
+        $PubScript = Join-Path $ScriptDir "publicar_release.ps1"
+        if ($ReleaseTag) {
+            & $PubScript -Modo Local -Tag $ReleaseTag
+        } else {
+            & $PubScript -Modo Local
+        }
+    }
 } else {
     Write-Host "==> Etapa 4/4: Compilação do instalador ignorada (-SkipInstaller)." -ForegroundColor Yellow
 }
