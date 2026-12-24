@@ -33,12 +33,15 @@ class TestConfig(unittest.TestCase):
             senha="MinhaSenhaSecreta!123",
             matricula="1234567",
             plano_id="9901",
-            plano_texto="Plano 2026 — Homologado (Código 9901)",
+            plano_texto="Plano 2026 — Homologado",
             plano_href="https://polare.ifrs.edu.br/polare/planos-individuais/9901/entregas/new?previousLink=meus-planos",
             gemini_api_key="AIzaSyFakeKeyParaTeste",
             emails_institucionais=["joao@ifrs.edu.br"],
             setor="TI",
             onboarding_concluido=True,
+            janela_largura=1020,
+            janela_altura=760,
+            janela_maximizada=False,
         )
         destino = salvar_config(cfg)
         self.assertEqual(destino, get_config_path())

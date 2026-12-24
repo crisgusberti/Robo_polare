@@ -45,10 +45,12 @@ from robo_polare.ui.theme import (
     TEXT_SECONDARY,
     WARNING,
     ajustar_minsize_seguro,
+    aplicar_barra_titulo_escura,
     aplicar_icone,
     centralizar_janela,
     criar_card,
     fonte,
+    limpar_rotulo_plano,
     mostrar_modal_2fa,
 )
 
@@ -99,7 +101,9 @@ class WizardConfiguracao(ctk.CTkToplevel):
             value=NAVEGADOR_LABELS.get(cfg.navegador_preferido, "Automático (Chrome ou Edge)")
         )
         self.var_vinculo_sel = ctk.StringVar(value=cfg.vinculo_texto or "Selecione...")
-        self.var_plano_sel = ctk.StringVar(value=cfg.plano_texto or "Selecione...")
+        self.var_plano_sel = ctk.StringVar(
+            value=limpar_rotulo_plano(cfg.plano_texto) or "Selecione..."
+        )
         self.var_processo_sel = ctk.StringVar(value=cfg.processo_texto or "Selecione...")
         self.var_atividade_sel = ctk.StringVar(value=cfg.atividade_texto or "Selecione...")
 
@@ -131,13 +135,12 @@ class WizardConfiguracao(ctk.CTkToplevel):
         self.grab_set()
         centralizar_janela(
             self,
-            1180,
-            740,
+            860,
+            670,
             parent,
-            ocupar_largura=True,
-            margem_h=32,
-            margem_v=52,
+            ocupar_largura=False,
         )
+        aplicar_barra_titulo_escura(self)
         self.protocol("WM_DELETE_WINDOW", self._ao_fechar)
 
         self._construir_estrutura()
@@ -494,7 +497,7 @@ class WizardConfiguracao(ctk.CTkToplevel):
             s_inner,
             text="Vínculo:",
             font=fonte(12, "bold"),
-            text_color=TEXT_SECONDARY,
+            text_color=TEXT_PRIMARY,
             anchor="w",
         ).pack(fill="x")
 
@@ -514,8 +517,14 @@ class WizardConfiguracao(ctk.CTkToplevel):
             variable=self.var_vinculo_sel,
             values=[self.var_vinculo_sel.get() or "Conecte acima primeiro"],
             height=36,
-            fg_color=BG_INPUT,
-            button_color=NEUTRAL_BTN,
+            corner_radius=8,
+            fg_color="#162033",
+            button_color="#334155",
+            button_hover_color="#475569",
+            dropdown_fg_color=BG_CARD,
+            dropdown_hover_color=NEUTRAL_BTN,
+            dropdown_text_color=TEXT_PRIMARY,
+            text_color=TEXT_PRIMARY,
             font=fonte(12),
             command=self._ao_selecionar_vinculo,
         )
@@ -528,7 +537,7 @@ class WizardConfiguracao(ctk.CTkToplevel):
             s_inner,
             text="Plano Individual:",
             font=fonte(12, "bold"),
-            text_color=TEXT_SECONDARY,
+            text_color=TEXT_PRIMARY,
             anchor="w",
         )
         self.lbl_plano_titulo.pack(fill="x")
@@ -537,8 +546,14 @@ class WizardConfiguracao(ctk.CTkToplevel):
             variable=self.var_plano_sel,
             values=[self.var_plano_sel.get() or "Conecte acima primeiro"],
             height=36,
-            fg_color=BG_INPUT,
-            button_color=NEUTRAL_BTN,
+            corner_radius=8,
+            fg_color="#162033",
+            button_color="#334155",
+            button_hover_color="#475569",
+            dropdown_fg_color=BG_CARD,
+            dropdown_hover_color=NEUTRAL_BTN,
+            dropdown_text_color=TEXT_PRIMARY,
+            text_color=TEXT_PRIMARY,
             font=fonte(12),
             command=self._ao_selecionar_plano,
         )
@@ -548,7 +563,7 @@ class WizardConfiguracao(ctk.CTkToplevel):
             s_inner,
             text="Processo (do seu Plano Individual):",
             font=fonte(12, "bold"),
-            text_color=TEXT_SECONDARY,
+            text_color=TEXT_PRIMARY,
             anchor="w",
         ).pack(fill="x")
         self.opt_processo = ctk.CTkOptionMenu(
@@ -556,8 +571,14 @@ class WizardConfiguracao(ctk.CTkToplevel):
             variable=self.var_processo_sel,
             values=[self.var_processo_sel.get() or "Conecte acima primeiro"],
             height=36,
-            fg_color=BG_INPUT,
-            button_color=NEUTRAL_BTN,
+            corner_radius=8,
+            fg_color="#162033",
+            button_color="#334155",
+            button_hover_color="#475569",
+            dropdown_fg_color=BG_CARD,
+            dropdown_hover_color=NEUTRAL_BTN,
+            dropdown_text_color=TEXT_PRIMARY,
+            text_color=TEXT_PRIMARY,
             font=fonte(12),
             command=self._ao_selecionar_processo,
         )
@@ -567,7 +588,7 @@ class WizardConfiguracao(ctk.CTkToplevel):
             s_inner,
             text="Atividade:",
             font=fonte(12, "bold"),
-            text_color=TEXT_SECONDARY,
+            text_color=TEXT_PRIMARY,
             anchor="w",
         ).pack(fill="x")
         self.opt_atividade = ctk.CTkOptionMenu(
@@ -575,8 +596,14 @@ class WizardConfiguracao(ctk.CTkToplevel):
             variable=self.var_atividade_sel,
             values=[self.var_atividade_sel.get() or "Selecione um processo acima"],
             height=36,
-            fg_color=BG_INPUT,
-            button_color=NEUTRAL_BTN,
+            corner_radius=8,
+            fg_color="#162033",
+            button_color="#334155",
+            button_hover_color="#475569",
+            dropdown_fg_color=BG_CARD,
+            dropdown_hover_color=NEUTRAL_BTN,
+            dropdown_text_color=TEXT_PRIMARY,
+            text_color=TEXT_PRIMARY,
             font=fonte(12),
             command=self._ao_selecionar_atividade,
         )

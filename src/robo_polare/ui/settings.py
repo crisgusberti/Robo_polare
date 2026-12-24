@@ -39,6 +39,7 @@ from robo_polare.ui.theme import (
     PRIMARY_BRIGHT,
     PRIMARY_HOVER,
     SECONDARY,
+    SECONDARY_BRIGHT,
     SECONDARY_HOVER,
     SUCCESS_BG,
     TEXT_MUTED,
@@ -46,10 +47,12 @@ from robo_polare.ui.theme import (
     TEXT_SECONDARY,
     WARNING,
     ajustar_minsize_seguro,
+    aplicar_barra_titulo_escura,
     aplicar_icone,
     centralizar_janela,
     criar_card,
     fonte,
+    limpar_rotulo_plano,
     mostrar_modal_2fa,
 )
 from robo_polare.ui.wizard import (
@@ -85,6 +88,7 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
         self._atividades: list[OpcaoSelect] = []
         self._vinculo_unico = cfg.vinculo_unico
         self._senha_visivel = False
+        self._manual_visivel = False
 
         # Variáveis
         self.var_usuario = ctk.StringVar(value=cfg.usuario)
@@ -95,7 +99,7 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
         self.var_matricula = ctk.StringVar(value=cfg.matricula)
         self.var_vinculo_sel = ctk.StringVar(value=cfg.vinculo_texto or "")
         self.var_vinculo_href = ctk.StringVar(value=cfg.vinculo_href)
-        self.var_plano_texto = ctk.StringVar(value=cfg.plano_texto)
+        self.var_plano_texto = ctk.StringVar(value=limpar_rotulo_plano(cfg.plano_texto))
         self.var_plano_id = ctk.StringVar(value=cfg.plano_id)
         self.var_plano_href = ctk.StringVar(value=cfg.plano_href)
         self.var_processo_texto = ctk.StringVar(value=cfg.processo_texto)
@@ -123,13 +127,12 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
         self.grab_set()
         centralizar_janela(
             self,
-            1140,
-            720,
+            840,
+            650,
             parent,
-            ocupar_largura=True,
-            margem_h=32,
-            margem_v=52,
+            ocupar_largura=False,
         )
+        aplicar_barra_titulo_escura(self)
         self.protocol("WM_DELETE_WINDOW", self._ao_fechar)
 
         self._construir_ui()
@@ -294,22 +297,29 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
             inner,
             variable=self.var_vinculo_sel,
             values=[self.var_vinculo_sel.get() or "Clique em reconectar"],
-            height=34,
-            fg_color=BG_INPUT,
-            button_color=NEUTRAL_BTN,
+            height=36,
+            corner_radius=8,
+            fg_color="#162033",
+            button_color="#334155",
+            button_hover_color="#475569",
+            dropdown_fg_color=BG_CARD,
+            dropdown_hover_color=NEUTRAL_BTN,
+            dropdown_text_color=TEXT_PRIMARY,
+            text_color=TEXT_PRIMARY,
+            font=fonte(12),
             command=self._ao_trocar_vinculo,
         )
-        ctk.CTkLabel(inner, text="Vínculo:", font=fonte(12, "bold"), text_color=TEXT_SECONDARY, anchor="w").pack(fill="x")
+        ctk.CTkLabel(inner, text="Vínculo:", font=fonte(12, "bold"), text_color=TEXT_PRIMARY, anchor="w").pack(fill="x")
         if self._vinculo_unico:
-            self.lbl_vinculo_badge.pack(fill="x", pady=(4, 8))
+            self.lbl_vinculo_badge.pack(fill="x", pady=(4, 10))
         else:
-            self.opt_vinculo.pack(fill="x", pady=(4, 8))
+            self.opt_vinculo.pack(fill="x", pady=(4, 10))
 
         self.lbl_plano_titulo = ctk.CTkLabel(
             inner,
             text="Plano Individual:",
             font=fonte(12, "bold"),
-            text_color=TEXT_SECONDARY,
+            text_color=TEXT_PRIMARY,
             anchor="w",
         )
         self.lbl_plano_titulo.pack(fill="x")
@@ -317,39 +327,74 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
             inner,
             variable=self.var_plano_texto,
             values=[self.var_plano_texto.get() or "Clique em reconectar"],
-            height=34,
-            fg_color=BG_INPUT,
-            button_color=NEUTRAL_BTN,
+            height=36,
+            corner_radius=8,
+            fg_color="#162033",
+            button_color="#334155",
+            button_hover_color="#475569",
+            dropdown_fg_color=BG_CARD,
+            dropdown_hover_color=NEUTRAL_BTN,
+            dropdown_text_color=TEXT_PRIMARY,
+            text_color=TEXT_PRIMARY,
+            font=fonte(12),
             command=self._ao_trocar_plano,
         )
-        self.opt_plano.pack(fill="x", pady=(4, 8))
+        self.opt_plano.pack(fill="x", pady=(4, 10))
 
-        ctk.CTkLabel(inner, text="Processo:", font=fonte(12, "bold"), text_color=TEXT_SECONDARY, anchor="w").pack(fill="x")
+        ctk.CTkLabel(inner, text="Processo:", font=fonte(12, "bold"), text_color=TEXT_PRIMARY, anchor="w").pack(fill="x")
         self.opt_processo = ctk.CTkOptionMenu(
             inner,
             variable=self.var_processo_texto,
             values=[self.var_processo_texto.get() or "Clique em reconectar"],
-            height=34,
-            fg_color=BG_INPUT,
-            button_color=NEUTRAL_BTN,
+            height=36,
+            corner_radius=8,
+            fg_color="#162033",
+            button_color="#334155",
+            button_hover_color="#475569",
+            dropdown_fg_color=BG_CARD,
+            dropdown_hover_color=NEUTRAL_BTN,
+            dropdown_text_color=TEXT_PRIMARY,
+            text_color=TEXT_PRIMARY,
+            font=fonte(12),
             command=self._ao_trocar_processo,
         )
-        self.opt_processo.pack(fill="x", pady=(4, 8))
+        self.opt_processo.pack(fill="x", pady=(4, 10))
 
-        ctk.CTkLabel(inner, text="Atividade:", font=fonte(12, "bold"), text_color=TEXT_SECONDARY, anchor="w").pack(fill="x")
+        ctk.CTkLabel(inner, text="Atividade:", font=fonte(12, "bold"), text_color=TEXT_PRIMARY, anchor="w").pack(fill="x")
         self.opt_atividade = ctk.CTkOptionMenu(
             inner,
             variable=self.var_atividade_texto,
             values=[self.var_atividade_texto.get() or "Clique em reconectar"],
-            height=34,
-            fg_color=BG_INPUT,
-            button_color=NEUTRAL_BTN,
+            height=36,
+            corner_radius=8,
+            fg_color="#162033",
+            button_color="#334155",
+            button_hover_color="#475569",
+            dropdown_fg_color=BG_CARD,
+            dropdown_hover_color=NEUTRAL_BTN,
+            dropdown_text_color=TEXT_PRIMARY,
+            text_color=TEXT_PRIMARY,
+            font=fonte(12),
             command=self._ao_trocar_atividade,
         )
-        self.opt_atividade.pack(fill="x", pady=(4, 10))
+        self.opt_atividade.pack(fill="x", pady=(4, 6))
 
-        cod_grid = ctk.CTkFrame(inner, fg_color="transparent")
-        cod_grid.pack(fill="x")
+        self.btn_toggle_manual = ctk.CTkButton(
+            scroll,
+            text="▸ Códigos manuais (avançado)",
+            height=28,
+            fg_color="transparent",
+            hover_color=BG_CARD_ALT,
+            text_color=SECONDARY_BRIGHT,
+            anchor="w",
+            font=fonte(12),
+            command=self._toggle_manual,
+        )
+        self.btn_toggle_manual.pack(fill="x", pady=(2, 4))
+
+        self.frame_manual = criar_card(scroll, fg_color=BG_CARD_ALT)
+        cod_grid = ctk.CTkFrame(self.frame_manual, fg_color="transparent")
+        cod_grid.pack(fill="x", padx=16, pady=12)
         cod_grid.grid_columnconfigure((0, 1, 2, 3), weight=1)
         ctk.CTkLabel(cod_grid, text="Matrícula / SIAPE:", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=0, sticky="w", padx=(0, 6))
         ctk.CTkLabel(cod_grid, text="Código do Plano:", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=1, sticky="w", padx=6)
@@ -359,6 +404,15 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
         ctk.CTkEntry(cod_grid, textvariable=self.var_plano_id, height=30, fg_color=BG_INPUT).grid(row=1, column=1, sticky="ew", padx=6, pady=(2, 0))
         ctk.CTkEntry(cod_grid, textvariable=self.var_processo_valor, height=30, fg_color=BG_INPUT).grid(row=1, column=2, sticky="ew", padx=6, pady=(2, 0))
         ctk.CTkEntry(cod_grid, textvariable=self.var_atividade_valor, height=30, fg_color=BG_INPUT).grid(row=1, column=3, sticky="ew", padx=(6, 0), pady=(2, 0))
+
+    def _toggle_manual(self) -> None:
+        self._manual_visivel = not self._manual_visivel
+        if self._manual_visivel:
+            self.btn_toggle_manual.configure(text="▾ Ocultar códigos manuais (avançado)")
+            self.frame_manual.pack(fill="x", pady=(0, 8))
+        else:
+            self.btn_toggle_manual.configure(text="▸ Códigos manuais (avançado)")
+            self.frame_manual.pack_forget()
 
     def _toggle_senha(self) -> None:
         self._senha_visivel = not self._senha_visivel

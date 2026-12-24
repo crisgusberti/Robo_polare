@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import re
 import sys
 import tkinter as tk
 from typing import Any
@@ -53,6 +54,56 @@ def configurar_tema() -> None:
 def fonte(tamanho: int = 13, peso: str = "normal") -> ctk.CTkFont:
     """Cria uma fonte Segoe UI padronizada."""
     return ctk.CTkFont(family=FONT_FAMILY, size=tamanho, weight=peso)
+
+
+def limpar_rotulo_plano(texto: str) -> str:
+    """Remove sufixo legado '(Código XXXX)' de rótulos de Plano Individual."""
+    return re.sub(r"\s*\(C[óo]digo\s+\d+\)\s*$", "", (texto or "").strip()).strip()
+
+
+def aplicar_barra_titulo_escura(window: tk.Misc) -> None:
+    """Força barra de título escura no Windows (inclusive em janelas CTkToplevel)."""
+    if not sys.platform.startswith("win"):
+        return
+
+    def _aplicar() -> None:
+        try:
+            if not window.winfo_exists():
+                return
+            wid = window.winfo_id()
+            hwnd = ctypes.windll.user32.GetAncestor(wid, 2)  # GA_ROOT = 2
+            if not hwnd:
+                hwnd = ctypes.windll.user32.GetParent(wid) or wid
+
+            dwmapi = ctypes.windll.dwmapi
+            dark_val = ctypes.c_int(1)
+            # DWMWA_USE_IMMERSIVE_DARK_MODE = 20 (fallback 19 para builds antigos do Win10)
+            res = dwmapi.DwmSetWindowAttribute(
+                hwnd, 20, ctypes.byref(dark_val), ctypes.sizeof(dark_val)
+            )
+            if res != 0:
+                dwmapi.DwmSetWindowAttribute(
+                    hwnd, 19, ctypes.byref(dark_val), ctypes.sizeof(dark_val)
+                )
+
+            # DWMWA_CAPTION_COLOR = 35 (Win11): #1e293b em BGR = 0x003B291E
+            caption_color = ctypes.c_int(0x003B291E)
+            dwmapi.DwmSetWindowAttribute(
+                hwnd, 35, ctypes.byref(caption_color), ctypes.sizeof(caption_color)
+            )
+        except Exception:
+            pass
+
+    try:
+        window.update_idletasks()
+    except Exception:
+        pass
+    _aplicar()
+    try:
+        window.after(60, _aplicar)
+        window.after(220, _aplicar)
+    except Exception:
+        pass
 
 
 def aplicar_icone(window: tk.Misc) -> None:
@@ -205,6 +256,7 @@ def mostrar_modal_2fa(parent: tk.Misc, mensagem: str) -> bool:
     dialog.transient(parent)
     dialog.grab_set()
     centralizar_janela(dialog, 520, 270, parent)
+    aplicar_barra_titulo_escura(dialog)
 
     card = criar_card(dialog)
     card.pack(fill="both", expand=True, padx=18, pady=18)

@@ -597,7 +597,7 @@ def _extrair_planos_da_pagina(driver: Any, base_polare: str) -> list[PlanoPolare
             partes_label.append(status)
         if extra and extra.lower() not in prefixo_plano.lower() and len(extra) <= 90:
             partes_label.append(extra)
-        label = " — ".join(partes_label) + f" (Código {id_plano})"
+        label = " — ".join(partes_label)
 
         href_nova_entrega = f"{base_polare}/planos-individuais/{id_plano}/entregas/new?previousLink=meus-planos"
         planos.append(
@@ -617,6 +617,20 @@ def _extrair_planos_da_pagina(driver: Any, base_polare: str) -> list[PlanoPolare
             key=lambda par: (_prioridade_status_plano(par[1].status or par[1].texto), par[0]),
         )
     ]
+
+    # Desambigua apenas se dois planos tiverem exatamente o mesmo rótulo
+    contagem: dict[str, int] = {}
+    for p in planos_ordenados:
+        contagem[p.texto] = contagem.get(p.texto, 0) + 1
+    if any(c > 1 for c in contagem.values()):
+        vistos_txt: dict[str, int] = {}
+        for p in planos_ordenados:
+            if contagem[p.texto] > 1:
+                idx_dup = vistos_txt.get(p.texto, 0) + 1
+                vistos_txt[p.texto] = idx_dup
+                if idx_dup > 1:
+                    p.texto = f"{p.texto} ({idx_dup})"
+
     return planos_ordenados
 
 
@@ -684,7 +698,7 @@ def descobrir_planos_individuais(
         if id_redirect:
             plano_unico = PlanoPolare(
                 id_plano=id_redirect,
-                texto=f"Plano Individual Vigente (Código {id_redirect})",
+                texto="Plano Individual Vigente",
                 href=f"{base}/planos-individuais/{id_redirect}/entregas/new?previousLink=meus-planos",
                 status="Homologado",
             )

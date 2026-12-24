@@ -194,13 +194,41 @@ class TestPlanosIndividuais(unittest.TestCase):
         planos = polare_bot.descobrir_planos_individuais(driver)
         self.assertEqual(len(planos), 2)
         self.assertEqual(planos[0].id_plano, "902")
-        self.assertIn("Homologado", planos[0].texto)
-        self.assertIn("Código 902", planos[0].texto)
+        self.assertEqual(planos[0].texto, "Plano 2026 — Homologado")
+        self.assertNotIn("Código", planos[0].texto)
         self.assertEqual(
             planos[0].href,
             "https://polare.ifrs.edu.br/polare/planos-individuais/902/entregas/new?previousLink=meus-planos",
         )
         self.assertEqual(planos[1].id_plano, "701")
+        self.assertEqual(planos[1].texto, "Plano 2024 — Finalizado")
+
+    def test_desambigua_planos_com_mesmo_rotulo_sem_codigo(self) -> None:
+        driver = MagicMock()
+        driver.current_url = "https://polare.ifrs.edu.br/polare/planos-individuais/meus-planos"
+        driver.execute_script.return_value = [
+            {
+                "id_plano": "901",
+                "href": "https://polare.ifrs.edu.br/polare/planos-individuais/view/901?previousLink=meus-planos",
+                "link_txt": "2026",
+                "card_txt": "Homologado 2026",
+                "status": "Homologado",
+            },
+            {
+                "id_plano": "902",
+                "href": "https://polare.ifrs.edu.br/polare/planos-individuais/view/902?previousLink=meus-planos",
+                "link_txt": "2026",
+                "card_txt": "Homologado 2026",
+                "status": "Homologado",
+            },
+        ]
+
+        planos = polare_bot.descobrir_planos_individuais(driver)
+        self.assertEqual(len(planos), 2)
+        self.assertEqual(planos[0].texto, "Plano 2026 — Homologado")
+        self.assertEqual(planos[1].texto, "Plano 2026 — Homologado (2)")
+        self.assertNotIn("Código", planos[0].texto)
+        self.assertNotIn("Código", planos[1].texto)
 
     def test_sessao_recarrega_ao_trocar_vinculo_e_plano(self) -> None:
         sessao = polare_bot.SessaoDescobertaPolare()

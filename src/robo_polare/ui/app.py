@@ -43,11 +43,13 @@ from robo_polare.ui.theme import (
     WARNING,
     WARNING_BG,
     ajustar_minsize_seguro,
+    aplicar_barra_titulo_escura,
     aplicar_icone,
     centralizar_janela,
     configurar_tema,
     criar_card,
     fonte,
+    limpar_rotulo_plano,
     maximizar_janela,
     mostrar_modal_2fa,
 )
@@ -140,8 +142,12 @@ class AppRoboPolare(ctk.CTk):
         self.configure(fg_color=BG_APP)
         ajustar_minsize_seguro(self, 680, 500)
         aplicar_icone(self)
-        centralizar_janela(self, 1280, 860, ocupar_largura=True)
-        maximizar_janela(self)
+        largura_ini = self.cfg.janela_largura if self.cfg.janela_largura >= 640 else 940
+        altura_ini = self.cfg.janela_altura if self.cfg.janela_altura >= 480 else 780
+        centralizar_janela(self, largura_ini, altura_ini, ocupar_largura=False)
+        if self.cfg.janela_maximizada:
+            maximizar_janela(self)
+        aplicar_barra_titulo_escura(self)
         self.protocol("WM_DELETE_WINDOW", self._ao_fechar)
 
         self._construir_ui()
@@ -616,8 +622,8 @@ class AppRoboPolare(ctk.CTk):
         if len(vinculo) > 44:
             vinculo = vinculo[:41] + "..."
 
-        plano_curto = self.cfg.plano_texto or (
-            f"Plano #{self.cfg.plano_id}" if self.cfg.plano_id else ""
+        plano_curto = limpar_rotulo_plano(self.cfg.plano_texto) or (
+            "Plano Individual configurado" if self.cfg.plano_id else ""
         )
         if len(plano_curto) > 36:
             plano_curto = plano_curto[:33] + "..."
@@ -653,8 +659,8 @@ class AppRoboPolare(ctk.CTk):
         )
         if tem_alvo:
             self.banner_alvo_incompleto.pack_forget()
-            plano_txt = self.cfg.plano_texto or (
-                f"Código {self.cfg.plano_id}" if self.cfg.plano_id else "Automático (plano vigente)"
+            plano_txt = limpar_rotulo_plano(self.cfg.plano_texto) or (
+                "Plano Individual configurado" if self.cfg.plano_id else "Automático (plano vigente)"
             )
             p_txt = self.cfg.processo_texto or self.cfg.processo_valor
             a_txt = self.cfg.atividade_texto or self.cfg.atividade_valor
@@ -1182,6 +1188,18 @@ class AppRoboPolare(ctk.CTk):
 
     def _ao_fechar(self) -> None:
         self._fechado = True
+        try:
+            maximizada = self.state() == "zoomed"
+            self.cfg.janela_maximizada = maximizada
+            if not maximizada:
+                w = int(getattr(self, "_current_width", 0) or 0)
+                h = int(getattr(self, "_current_height", 0) or 0)
+                if w >= 640 and h >= 480:
+                    self.cfg.janela_largura = w
+                    self.cfg.janela_altura = h
+            salvar_config(self.cfg)
+        except Exception:
+            pass
         if self._aw_poll_id is not None:
             try:
                 self.after_cancel(self._aw_poll_id)

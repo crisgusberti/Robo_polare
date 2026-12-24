@@ -46,6 +46,9 @@ class AppConfig:
     agendamento_dia: str = "FRI"  # MON, TUE, WED, THU, FRI, SAT, SUN
     agendamento_hora: str = "16:30"
     onboarding_concluido: bool = False
+    janela_largura: int = 940
+    janela_altura: int = 780
+    janela_maximizada: bool = False
 
 
 def salvar_config(cfg: AppConfig, caminho: Path | None = None) -> Path:
