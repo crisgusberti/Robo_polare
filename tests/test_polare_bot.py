@@ -141,6 +141,7 @@ class TestNavegarParaNovaEntrega(unittest.TestCase):
     def test_lanca_erro_claro_quando_nao_ha_plano_ativo(self) -> None:
         driver = MagicMock()
         driver.find_elements.return_value = []
+        driver.execute_script.return_value = []
         wait = MagicMock()
 
         with self.assertRaises(RuntimeError) as ctx:
@@ -149,6 +150,91 @@ class TestNavegarParaNovaEntrega(unittest.TestCase):
         mensagem = str(ctx.exception)
         self.assertIn("Nenhum Plano Individual ativo", mensagem)
         self.assertIn("+ Cadastrar entrega", mensagem)
+
+    def test_navega_direto_para_plano_individual_escolhido(self) -> None:
+        driver = MagicMock()
+        driver.current_url = "https://polare.ifrs.edu.br/polare/home"
+        driver.find_elements.return_value = []
+        wait = MagicMock()
+
+        polare_bot.navegar_para_nova_entrega(
+            driver,
+            wait,
+            plano_id="8801",
+            plano_texto="Plano 2026 — Homologado (Código 8801)",
+        )
+
+        driver.get.assert_called_once_with(
+            "https://polare.ifrs.edu.br/polare/planos-individuais/8801/entregas/new?previousLink=meus-planos"
+        )
+        wait.until.assert_called_once()
+
+
+class TestPlanosIndividuais(unittest.TestCase):
+    def test_extrai_e_prioriza_planos_homologados(self) -> None:
+        driver = MagicMock()
+        driver.current_url = "https://polare.ifrs.edu.br/polare/planos-individuais/meus-planos"
+        driver.execute_script.return_value = [
+            {
+                "id_plano": "701",
+                "href": "https://polare.ifrs.edu.br/polare/planos-individuais/view/701?previousLink=meus-planos",
+                "link_txt": "2024",
+                "card_txt": "Finalizado 2024",
+                "status": "Finalizado",
+            },
+            {
+                "id_plano": "902",
+                "href": "https://polare.ifrs.edu.br/polare/planos-individuais/view/902?previousLink=meus-planos",
+                "link_txt": "2026",
+                "card_txt": "Homologado 2026",
+                "status": "Homologado",
+            },
+        ]
+
+        planos = polare_bot.descobrir_planos_individuais(driver)
+        self.assertEqual(len(planos), 2)
+        self.assertEqual(planos[0].id_plano, "902")
+        self.assertIn("Homologado", planos[0].texto)
+        self.assertIn("Código 902", planos[0].texto)
+        self.assertEqual(
+            planos[0].href,
+            "https://polare.ifrs.edu.br/polare/planos-individuais/902/entregas/new?previousLink=meus-planos",
+        )
+        self.assertEqual(planos[1].id_plano, "701")
+
+    def test_sessao_recarrega_ao_trocar_vinculo_e_plano(self) -> None:
+        sessao = polare_bot.SessaoDescobertaPolare()
+        sessao.driver = MagicMock()
+        sessao.driver.current_url = "https://polare.ifrs.edu.br/polare/home"
+        sessao.wait = MagicMock()
+        sessao.resultado_login = polare_bot.ResultadoLoginPolare(
+            vinculo_unico=False,
+            vinculos=[
+                polare_bot.VinculoPolare("Vínculo A", "https://polare.ifrs.edu.br/polare/vinculos/uuid-a"),
+                polare_bot.VinculoPolare("Vínculo B", "https://polare.ifrs.edu.br/polare/vinculos/uuid-b"),
+            ],
+        )
+
+        with (
+            patch("robo_polare.polare_bot._selecionar_vinculo") as mock_sel_vinc,
+            patch("robo_polare.polare_bot.descobrir_planos_individuais") as mock_desc_planos,
+            patch("robo_polare.polare_bot.navegar_para_nova_entrega") as mock_nav_entrega,
+            patch("robo_polare.polare_bot._ler_opcoes_select", return_value=[polare_bot.OpcaoSelect("10", "Proc A")]),
+            patch("robo_polare.polare_bot.time.sleep"),
+        ):
+            mock_desc_planos.return_value = [
+                polare_bot.PlanoPolare("801", "Plano 2026 — Homologado (Código 801)", "https://polare.ifrs.edu.br/polare/planos-individuais/801/entregas/new", "Homologado"),
+                polare_bot.PlanoPolare("802", "Plano 2025 — Homologado (Código 802)", "https://polare.ifrs.edu.br/polare/planos-individuais/802/entregas/new", "Homologado"),
+            ]
+            sessao.carregar_planos("https://polare.ifrs.edu.br/polare/vinculos/uuid-a", "Vínculo A")
+            sessao.carregar_processos(plano_id="801")
+            # Troca para outro plano do mesmo vínculo: deve navegar novamente!
+            sessao.carregar_processos(plano_id="802")
+            # Troca para o segundo vínculo: deve selecionar o novo vínculo!
+            sessao.carregar_planos("https://polare.ifrs.edu.br/polare/vinculos/uuid-b", "Vínculo B")
+
+        self.assertEqual(mock_sel_vinc.call_count, 2)
+        self.assertEqual(mock_nav_entrega.call_count, 2)
 
 
 class TestSemDadosPessoaisHardcoded(unittest.TestCase):

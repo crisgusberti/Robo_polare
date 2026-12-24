@@ -14,6 +14,7 @@ from robo_polare.config import AppConfig, salvar_config
 from robo_polare.paths import get_app_data_dir, registrar_log
 from robo_polare.polare_bot import (
     OpcaoSelect,
+    PlanoPolare,
     SessaoDescobertaPolare,
     VinculoPolare,
 )
@@ -43,6 +44,7 @@ from robo_polare.ui.theme import (
     TEXT_PRIMARY,
     TEXT_SECONDARY,
     WARNING,
+    ajustar_minsize_seguro,
     aplicar_icone,
     centralizar_janela,
     criar_card,
@@ -77,6 +79,7 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
 
         self._sessao_polare: SessaoDescobertaPolare | None = None
         self._vinculos: list[VinculoPolare] = []
+        self._planos: list[PlanoPolare] = []
         self._processos: list[OpcaoSelect] = []
         self._atividades: list[OpcaoSelect] = []
         self._vinculo_unico = cfg.vinculo_unico
@@ -91,6 +94,9 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
         self.var_matricula = ctk.StringVar(value=cfg.matricula)
         self.var_vinculo_sel = ctk.StringVar(value=cfg.vinculo_texto or "")
         self.var_vinculo_href = ctk.StringVar(value=cfg.vinculo_href)
+        self.var_plano_texto = ctk.StringVar(value=cfg.plano_texto)
+        self.var_plano_id = ctk.StringVar(value=cfg.plano_id)
+        self.var_plano_href = ctk.StringVar(value=cfg.plano_href)
         self.var_processo_texto = ctk.StringVar(value=cfg.processo_texto)
         self.var_processo_valor = ctk.StringVar(value=cfg.processo_valor)
         self.var_atividade_texto = ctk.StringVar(value=cfg.atividade_texto)
@@ -110,11 +116,19 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
 
         self.title("Configurações — Robô Polare")
         self.configure(fg_color=BG_APP)
-        self.minsize(780, 610)
+        ajustar_minsize_seguro(self, 640, 460)
         aplicar_icone(self)
         self.transient(parent)
         self.grab_set()
-        centralizar_janela(self, 820, 650, parent)
+        centralizar_janela(
+            self,
+            1140,
+            720,
+            parent,
+            ocupar_largura=True,
+            margem_h=32,
+            margem_v=52,
+        )
         self.protocol("WM_DELETE_WINDOW", self._ao_fechar)
 
         self._construir_ui()
@@ -230,10 +244,11 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
             text="",
             font=fonte(12),
             text_color=TEXT_SECONDARY,
-            wraplength=390,
+            wraplength=540,
             justify="left",
+            anchor="w",
         )
-        self.lbl_polare_msg.pack(side="left", padx=(12, 0))
+        self.lbl_polare_msg.pack(side="left", fill="x", expand=True, padx=(12, 0))
 
         card = criar_card(scroll, fg_color=BG_CARD_ALT)
         card.pack(fill="x", pady=(0, 8))
@@ -266,6 +281,25 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
         else:
             self.opt_vinculo.pack(fill="x", pady=(4, 8))
 
+        self.lbl_plano_titulo = ctk.CTkLabel(
+            inner,
+            text="Plano Individual:",
+            font=fonte(12, "bold"),
+            text_color=TEXT_SECONDARY,
+            anchor="w",
+        )
+        self.lbl_plano_titulo.pack(fill="x")
+        self.opt_plano = ctk.CTkOptionMenu(
+            inner,
+            variable=self.var_plano_texto,
+            values=[self.var_plano_texto.get() or "Clique em reconectar"],
+            height=34,
+            fg_color=BG_INPUT,
+            button_color=NEUTRAL_BTN,
+            command=self._ao_trocar_plano,
+        )
+        self.opt_plano.pack(fill="x", pady=(4, 8))
+
         ctk.CTkLabel(inner, text="Processo:", font=fonte(12, "bold"), text_color=TEXT_SECONDARY, anchor="w").pack(fill="x")
         self.opt_processo = ctk.CTkOptionMenu(
             inner,
@@ -292,13 +326,15 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
 
         cod_grid = ctk.CTkFrame(inner, fg_color="transparent")
         cod_grid.pack(fill="x")
-        cod_grid.grid_columnconfigure((0, 1, 2), weight=1)
+        cod_grid.grid_columnconfigure((0, 1, 2, 3), weight=1)
         ctk.CTkLabel(cod_grid, text="Matrícula / SIAPE:", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=0, sticky="w", padx=(0, 6))
-        ctk.CTkLabel(cod_grid, text="Código do Processo:", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=1, sticky="w", padx=6)
-        ctk.CTkLabel(cod_grid, text="Código da Atividade:", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=2, sticky="w", padx=(6, 0))
+        ctk.CTkLabel(cod_grid, text="Código do Plano:", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=1, sticky="w", padx=6)
+        ctk.CTkLabel(cod_grid, text="Código do Processo:", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=2, sticky="w", padx=6)
+        ctk.CTkLabel(cod_grid, text="Código da Atividade:", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=3, sticky="w", padx=(6, 0))
         ctk.CTkEntry(cod_grid, textvariable=self.var_matricula, height=30, fg_color=BG_INPUT).grid(row=1, column=0, sticky="ew", padx=(0, 6), pady=(2, 0))
-        ctk.CTkEntry(cod_grid, textvariable=self.var_processo_valor, height=30, fg_color=BG_INPUT).grid(row=1, column=1, sticky="ew", padx=6, pady=(2, 0))
-        ctk.CTkEntry(cod_grid, textvariable=self.var_atividade_valor, height=30, fg_color=BG_INPUT).grid(row=1, column=2, sticky="ew", padx=(6, 0), pady=(2, 0))
+        ctk.CTkEntry(cod_grid, textvariable=self.var_plano_id, height=30, fg_color=BG_INPUT).grid(row=1, column=1, sticky="ew", padx=6, pady=(2, 0))
+        ctk.CTkEntry(cod_grid, textvariable=self.var_processo_valor, height=30, fg_color=BG_INPUT).grid(row=1, column=2, sticky="ew", padx=6, pady=(2, 0))
+        ctk.CTkEntry(cod_grid, textvariable=self.var_atividade_valor, height=30, fg_color=BG_INPUT).grid(row=1, column=3, sticky="ew", padx=(6, 0), pady=(2, 0))
 
     def _toggle_senha(self) -> None:
         self._senha_visivel = not self._senha_visivel
@@ -346,9 +382,14 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
                 self._vinculo_unico = res.vinculo_unico
                 self._vinculos = res.vinculos
                 if res.vinculo_unico:
-                    self._ui(lambda: (self.opt_vinculo.pack_forget(), self.lbl_vinculo_badge.pack(fill="x", pady=(4, 8))))
-                    procs = sessao.carregar_processos()
-                    self._ui(lambda: self._preencher_processos(procs))
+                    self._ui(
+                        lambda: (
+                            self.opt_vinculo.pack_forget(),
+                            self.lbl_vinculo_badge.pack(fill="x", pady=(4, 8), before=self.lbl_plano_titulo),
+                        )
+                    )
+                    planos = sessao.carregar_planos()
+                    self._ui(lambda: self._preencher_planos(planos))
                 elif res.vinculos:
                     self._ui(lambda: self._preencher_vinculos(res.vinculos))
             except Exception as exc:
@@ -362,25 +403,97 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
 
     def _preencher_vinculos(self, vinculos: list[VinculoPolare]) -> None:
         self.lbl_vinculo_badge.pack_forget()
-        self.opt_vinculo.pack(fill="x", pady=(4, 8))
+        self.opt_vinculo.pack(fill="x", pady=(4, 8), before=self.lbl_plano_titulo)
         vals = [v.texto for v in vinculos]
         self.opt_vinculo.configure(values=vals)
-        self.var_vinculo_sel.set(vals[0])
-        self._ao_trocar_vinculo(vals[0])
+        escolha = vals[0]
+        if self.cfg.vinculo_texto and self.cfg.vinculo_texto in vals:
+            escolha = self.cfg.vinculo_texto
+        self.var_vinculo_sel.set(escolha)
+        self._ao_trocar_vinculo(escolha)
 
     def _ao_trocar_vinculo(self, texto: str) -> None:
         alvo = next((v for v in self._vinculos if v.texto == texto), None)
         if not alvo or self._sessao_polare is None:
             return
         self.var_vinculo_href.set(alvo.href)
+        self.lbl_polare_msg.configure(
+            text="⏳ Buscando Planos Individuais do vínculo...",
+            text_color=TEXT_SECONDARY,
+        )
 
         def _worker() -> None:
             try:
-                procs = self._sessao_polare.carregar_processos(alvo.href, alvo.texto)
-                self._ui(lambda: self._preencher_processos(procs))
+                planos = self._sessao_polare.carregar_planos(alvo.href, alvo.texto)
+                self._ui(lambda: self._preencher_planos(planos))
             except Exception as exc:
                 erro_msg = str(exc)
                 self._ui(lambda m=erro_msg: self.lbl_polare_msg.configure(text=f"❌ {m}", text_color=ERROR))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _preencher_planos(self, planos: list[PlanoPolare]) -> None:
+        self._planos = planos
+        if not planos:
+            self._processos = []
+            self._atividades = []
+            self.opt_plano.configure(values=["Nenhum Plano Individual encontrado"])
+            self.var_plano_texto.set("Nenhum Plano Individual encontrado")
+            self.lbl_polare_msg.configure(
+                text="⚠️ Nenhum Plano Individual encontrado neste vínculo.",
+                text_color=WARNING,
+            )
+            return
+        vals = [p.texto for p in planos]
+        self.opt_plano.configure(values=vals)
+        escolhido = planos[0]
+        if self.cfg.plano_id:
+            por_id = next((p for p in planos if p.id_plano == self.cfg.plano_id), None)
+            if por_id is not None:
+                escolhido = por_id
+        elif self.cfg.plano_texto:
+            por_txt = next((p for p in planos if p.texto == self.cfg.plano_texto), None)
+            if por_txt is not None:
+                escolhido = por_txt
+        self.var_plano_texto.set(escolhido.texto)
+        self.var_plano_id.set(escolhido.id_plano)
+        self.var_plano_href.set(escolhido.href)
+        self.lbl_polare_msg.configure(
+            text=f"✅ {len(planos)} Plano(s) Individual(is) encontrado(s)! Carregando processos...",
+            text_color=PRIMARY_BRIGHT,
+        )
+        self._ao_trocar_plano(escolhido.texto)
+
+    def _ao_trocar_plano(self, texto: str) -> None:
+        alvo = next((p for p in self._planos if p.texto == texto), None)
+        if not alvo or self._sessao_polare is None:
+            return
+        self.var_plano_id.set(alvo.id_plano)
+        self.var_plano_href.set(alvo.href)
+        self.lbl_polare_msg.configure(
+            text=f"⏳ Carregando processos do {alvo.texto}...",
+            text_color=TEXT_SECONDARY,
+        )
+
+        def _worker() -> None:
+            try:
+                procs = self._sessao_polare.carregar_processos(
+                    plano_id=alvo.id_plano,
+                    plano_href=alvo.href,
+                    plano_texto=alvo.texto,
+                )
+                self._ui(lambda: self._preencher_processos(procs))
+            except Exception as exc:
+                erro_msg = str(exc)
+                self._ui(
+                    lambda m=erro_msg: (
+                        self.opt_processo.configure(values=["Indisponível neste plano"]),
+                        self.var_processo_texto.set("Indisponível neste plano"),
+                        self.opt_atividade.configure(values=["Indisponível neste plano"]),
+                        self.var_atividade_texto.set("Indisponível neste plano"),
+                        self.lbl_polare_msg.configure(text=f"⚠️ {m}", text_color=WARNING),
+                    )
+                )
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -545,8 +658,8 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
     # Aba 3 — Agendamento & Sistema
     # ------------------------------------------------------------------
     def _montar_aba_sistema(self, parent: ctk.CTkFrame) -> None:
-        inner = ctk.CTkFrame(parent, fg_color="transparent")
-        inner.pack(fill="both", expand=True, padx=14, pady=12)
+        inner = ctk.CTkScrollableFrame(parent, fg_color="transparent")
+        inner.pack(fill="both", expand=True, padx=8, pady=8)
 
         sched_card = criar_card(inner, fg_color=BG_CARD_ALT)
         sched_card.pack(fill="x", pady=(0, 14))
@@ -648,6 +761,18 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
         else:
             cfg.vinculo_texto = ""
             cfg.vinculo_href = ""
+
+        pl_texto = self.var_plano_texto.get().strip()
+        pl_obj = next((p for p in self._planos if p.texto == pl_texto), None)
+        if pl_obj is not None:
+            cfg.plano_id = pl_obj.id_plano
+            cfg.plano_texto = pl_obj.texto
+            cfg.plano_href = pl_obj.href
+        else:
+            cfg.plano_id = self.var_plano_id.get().strip()
+            cfg.plano_href = self.var_plano_href.get().strip()
+            if pl_texto not in ("", "Clique em reconectar", "Nenhum Plano Individual encontrado"):
+                cfg.plano_texto = pl_texto
 
         cfg.processo_texto = self.var_processo_texto.get().strip()
         cfg.processo_valor = self.var_processo_valor.get().strip()

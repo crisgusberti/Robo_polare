@@ -3,7 +3,7 @@
 ; ou modo dev rápido sem ActivityWatch (quando build\deps\activitywatch não existe).
 
 #ifndef AppVersion
-  #define AppVersion "2.0.1"
+  #define AppVersion "2.0.2"
 #endif
 
 #ifndef BundleAW

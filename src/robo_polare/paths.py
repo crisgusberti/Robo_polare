@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 APP_NAME = "RoboPolare"
-APP_VERSION = "2.0.1"
+APP_VERSION = "2.0.2"
 
 
 def is_frozen() -> bool:

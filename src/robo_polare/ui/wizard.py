@@ -13,6 +13,7 @@ from robo_polare.config import AppConfig, salvar_config
 from robo_polare.paths import registrar_log
 from robo_polare.polare_bot import (
     OpcaoSelect,
+    PlanoPolare,
     SessaoDescobertaPolare,
     VinculoPolare,
 )
@@ -43,6 +44,7 @@ from robo_polare.ui.theme import (
     TEXT_PRIMARY,
     TEXT_SECONDARY,
     WARNING,
+    ajustar_minsize_seguro,
     aplicar_icone,
     centralizar_janela,
     criar_card,
@@ -83,6 +85,7 @@ class WizardConfiguracao(ctk.CTkToplevel):
         # Estado da descoberta automática do Polare
         self._sessao_polare: SessaoDescobertaPolare | None = None
         self._vinculos: list[VinculoPolare] = []
+        self._planos: list[PlanoPolare] = []
         self._processos: list[OpcaoSelect] = []
         self._atividades: list[OpcaoSelect] = []
         self._vinculo_unico_detectado = cfg.vinculo_unico
@@ -96,11 +99,13 @@ class WizardConfiguracao(ctk.CTkToplevel):
             value=NAVEGADOR_LABELS.get(cfg.navegador_preferido, "Automático (Chrome ou Edge)")
         )
         self.var_vinculo_sel = ctk.StringVar(value=cfg.vinculo_texto or "Selecione...")
+        self.var_plano_sel = ctk.StringVar(value=cfg.plano_texto or "Selecione...")
         self.var_processo_sel = ctk.StringVar(value=cfg.processo_texto or "Selecione...")
         self.var_atividade_sel = ctk.StringVar(value=cfg.atividade_texto or "Selecione...")
 
         # Campos manuais (avançado)
         self.var_matricula_manual = ctk.StringVar(value=cfg.matricula)
+        self.var_plano_id_manual = ctk.StringVar(value=cfg.plano_id)
         self.var_processo_val_manual = ctk.StringVar(value=cfg.processo_valor)
         self.var_atividade_val_manual = ctk.StringVar(value=cfg.atividade_valor)
 
@@ -120,11 +125,19 @@ class WizardConfiguracao(ctk.CTkToplevel):
 
         self.title("Assistente de Configuração — Robô Polare")
         self.configure(fg_color=BG_APP)
-        self.minsize(820, 640)
+        ajustar_minsize_seguro(self, 640, 460)
         aplicar_icone(self)
         self.transient(parent)
         self.grab_set()
-        centralizar_janela(self, 860, 690, parent)
+        centralizar_janela(
+            self,
+            1180,
+            740,
+            parent,
+            ocupar_largura=True,
+            margem_h=32,
+            margem_v=52,
+        )
         self.protocol("WM_DELETE_WINDOW", self._ao_fechar)
 
         self._construir_estrutura()
@@ -141,20 +154,21 @@ class WizardConfiguracao(ctk.CTkToplevel):
         top_row = ctk.CTkFrame(h_inner, fg_color="transparent")
         top_row.pack(fill="x")
 
-        ctk.CTkLabel(
-            top_row,
-            text="🧭  Configuração Inicial do Robô Polare",
-            font=fonte(18, "bold"),
-            text_color=TEXT_PRIMARY,
-        ).pack(side="left")
-
         self.lbl_passo = ctk.CTkLabel(
             top_row,
             text="Passo 1 de 4",
             font=fonte(13, "bold"),
             text_color=PRIMARY_BRIGHT,
         )
-        self.lbl_passo.pack(side="right")
+        self.lbl_passo.pack(side="right", padx=(12, 0))
+
+        ctk.CTkLabel(
+            top_row,
+            text="🧭  Configuração Inicial do Robô Polare",
+            font=fonte(18, "bold"),
+            text_color=TEXT_PRIMARY,
+            anchor="w",
+        ).pack(side="left", fill="x", expand=True)
 
         self.prog_passos = ctk.CTkProgressBar(
             h_inner,
@@ -190,14 +204,6 @@ class WizardConfiguracao(ctk.CTkToplevel):
         )
         self.btn_voltar.pack(side="left")
 
-        self.lbl_rodape_info = ctk.CTkLabel(
-            f_inner,
-            text="",
-            font=fonte(12),
-            text_color=TEXT_MUTED,
-        )
-        self.lbl_rodape_info.pack(side="left", padx=16)
-
         self.btn_proximo = ctk.CTkButton(
             f_inner,
             text="Próximo →",
@@ -209,6 +215,14 @@ class WizardConfiguracao(ctk.CTkToplevel):
             command=self._proximo,
         )
         self.btn_proximo.pack(side="right")
+
+        self.lbl_rodape_info = ctk.CTkLabel(
+            f_inner,
+            text="",
+            font=fonte(12),
+            text_color=TEXT_MUTED,
+        )
+        self.lbl_rodape_info.pack(side="left", padx=16)
 
         # Cria os 4 frames de passo
         self.frames: dict[int, ctk.CTkFrame] = {
@@ -222,7 +236,9 @@ class WizardConfiguracao(ctk.CTkToplevel):
     # Passo 1 — Monitoramento (ActivityWatch)
     # ------------------------------------------------------------------
     def _criar_passo_1(self) -> ctk.CTkFrame:
-        frame = ctk.CTkFrame(self.container, fg_color="transparent")
+        outer = ctk.CTkFrame(self.container, fg_color="transparent")
+        frame = ctk.CTkScrollableFrame(outer, fg_color="transparent")
+        frame.pack(fill="both", expand=True)
 
         ctk.CTkLabel(
             frame,
@@ -244,10 +260,10 @@ class WizardConfiguracao(ctk.CTkToplevel):
             justify="left",
             anchor="w",
             wraplength=760,
-        ).pack(fill="x", pady=(0, 20))
+        ).pack(fill="x", pady=(0, 16))
 
         card = criar_card(frame)
-        card.pack(fill="x", pady=8)
+        card.pack(fill="x", pady=6)
 
         self.lbl_aw_status = ctk.CTkLabel(
             card,
@@ -256,7 +272,7 @@ class WizardConfiguracao(ctk.CTkToplevel):
             text_color=TEXT_PRIMARY,
             anchor="w",
         )
-        self.lbl_aw_status.pack(fill="x", padx=22, pady=(20, 6))
+        self.lbl_aw_status.pack(fill="x", padx=22, pady=(18, 6))
 
         self.lbl_aw_detalhe = ctk.CTkLabel(
             card,
@@ -266,10 +282,10 @@ class WizardConfiguracao(ctk.CTkToplevel):
             anchor="w",
             wraplength=720,
         )
-        self.lbl_aw_detalhe.pack(fill="x", padx=22, pady=(0, 18))
+        self.lbl_aw_detalhe.pack(fill="x", padx=22, pady=(0, 16))
 
         btn_row = ctk.CTkFrame(card, fg_color="transparent")
-        btn_row.pack(fill="x", padx=22, pady=(0, 22))
+        btn_row.pack(fill="x", padx=22, pady=(0, 18))
 
         self.btn_iniciar_aw = ctk.CTkButton(
             btn_row,
@@ -294,7 +310,7 @@ class WizardConfiguracao(ctk.CTkToplevel):
         self.btn_verificar_aw.pack(side="left")
 
         dica = criar_card(frame, fg_color=BG_CARD_ALT)
-        dica.pack(fill="x", pady=(18, 0))
+        dica.pack(fill="x", pady=(14, 4))
         ctk.CTkLabel(
             dica,
             text=(
@@ -308,7 +324,7 @@ class WizardConfiguracao(ctk.CTkToplevel):
             anchor="w",
         ).pack(fill="x", padx=18, pady=14)
 
-        return frame
+        return outer
 
     def _verificar_aw_async(self) -> None:
         self.btn_verificar_aw.configure(state="disabled")
@@ -375,14 +391,15 @@ class WizardConfiguracao(ctk.CTkToplevel):
             scroll,
             text=(
                 "Informe seu usuário e senha do Polare/SSO IFRS. O robô vai conectar em uma "
-                "janela do navegador para descobrir automaticamente seu vínculo, processo e atividade."
+                "janela do navegador para descobrir automaticamente seu vínculo, plano individual, "
+                "processo e atividade."
             ),
             font=fonte(13),
             text_color=TEXT_SECONDARY,
             justify="left",
-            wraplength=740,
+            wraplength=780,
             anchor="w",
-        ).pack(fill="x", pady=(0, 14))
+        ).pack(fill="x", pady=(0, 12))
 
         # Card de credenciais
         cred_card = criar_card(scroll)
@@ -442,7 +459,7 @@ class WizardConfiguracao(ctk.CTkToplevel):
         ).grid(row=1, column=2, sticky="ew", padx=(8, 0), pady=(4, 0))
 
         action_row = ctk.CTkFrame(cred_card, fg_color="transparent")
-        action_row.pack(fill="x", padx=20, pady=(2, 16))
+        action_row.pack(fill="x", padx=20, pady=(2, 14))
 
         self.btn_conectar_polare = ctk.CTkButton(
             action_row,
@@ -460,17 +477,18 @@ class WizardConfiguracao(ctk.CTkToplevel):
             text="",
             font=fonte(12),
             text_color=TEXT_SECONDARY,
-            wraplength=400,
+            wraplength=560,
             justify="left",
+            anchor="w",
         )
-        self.lbl_polare_status.pack(side="left", padx=(14, 0))
+        self.lbl_polare_status.pack(side="left", fill="x", expand=True, padx=(14, 0))
 
         # Card de seleções descobertas
         sel_card = criar_card(scroll)
         sel_card.pack(fill="x", pady=(0, 10))
 
         s_inner = ctk.CTkFrame(sel_card, fg_color="transparent")
-        s_inner.pack(fill="x", padx=20, pady=16)
+        s_inner.pack(fill="x", padx=20, pady=14)
 
         ctk.CTkLabel(
             s_inner,
@@ -506,6 +524,26 @@ class WizardConfiguracao(ctk.CTkToplevel):
         else:
             self.opt_vinculo.pack(fill="x", pady=(4, 10))
 
+        self.lbl_plano_titulo = ctk.CTkLabel(
+            s_inner,
+            text="Plano Individual:",
+            font=fonte(12, "bold"),
+            text_color=TEXT_SECONDARY,
+            anchor="w",
+        )
+        self.lbl_plano_titulo.pack(fill="x")
+        self.opt_plano = ctk.CTkOptionMenu(
+            s_inner,
+            variable=self.var_plano_sel,
+            values=[self.var_plano_sel.get() or "Conecte acima primeiro"],
+            height=36,
+            fg_color=BG_INPUT,
+            button_color=NEUTRAL_BTN,
+            font=fonte(12),
+            command=self._ao_selecionar_plano,
+        )
+        self.opt_plano.pack(fill="x", pady=(4, 10))
+
         ctk.CTkLabel(
             s_inner,
             text="Processo (do seu Plano Individual):",
@@ -540,6 +578,7 @@ class WizardConfiguracao(ctk.CTkToplevel):
             fg_color=BG_INPUT,
             button_color=NEUTRAL_BTN,
             font=fonte(12),
+            command=self._ao_selecionar_atividade,
         )
         self.opt_atividade.pack(fill="x", pady=(4, 2))
 
@@ -560,15 +599,17 @@ class WizardConfiguracao(ctk.CTkToplevel):
         self.frame_manual = criar_card(scroll, fg_color=BG_CARD_ALT)
         m_grid = ctk.CTkFrame(self.frame_manual, fg_color="transparent")
         m_grid.pack(fill="x", padx=18, pady=12)
-        m_grid.grid_columnconfigure((0, 1, 2), weight=1)
+        m_grid.grid_columnconfigure((0, 1, 2, 3), weight=1)
 
         ctk.CTkLabel(m_grid, text="Matrícula / SIAPE (opcional):", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=0, sticky="w", padx=(0, 6))
-        ctk.CTkLabel(m_grid, text="Código do Processo (value):", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=1, sticky="w", padx=6)
-        ctk.CTkLabel(m_grid, text="Código da Atividade (value):", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=2, sticky="w", padx=(6, 0))
+        ctk.CTkLabel(m_grid, text="Código do Plano Individual:", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=1, sticky="w", padx=6)
+        ctk.CTkLabel(m_grid, text="Código do Processo (value):", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=2, sticky="w", padx=6)
+        ctk.CTkLabel(m_grid, text="Código da Atividade (value):", font=fonte(11), text_color=TEXT_MUTED).grid(row=0, column=3, sticky="w", padx=(6, 0))
 
         ctk.CTkEntry(m_grid, textvariable=self.var_matricula_manual, height=32, fg_color=BG_INPUT).grid(row=1, column=0, sticky="ew", padx=(0, 6), pady=(2, 0))
-        ctk.CTkEntry(m_grid, textvariable=self.var_processo_val_manual, height=32, fg_color=BG_INPUT).grid(row=1, column=1, sticky="ew", padx=6, pady=(2, 0))
-        ctk.CTkEntry(m_grid, textvariable=self.var_atividade_val_manual, height=32, fg_color=BG_INPUT).grid(row=1, column=2, sticky="ew", padx=(6, 0), pady=(2, 0))
+        ctk.CTkEntry(m_grid, textvariable=self.var_plano_id_manual, height=32, fg_color=BG_INPUT).grid(row=1, column=1, sticky="ew", padx=6, pady=(2, 0))
+        ctk.CTkEntry(m_grid, textvariable=self.var_processo_val_manual, height=32, fg_color=BG_INPUT).grid(row=1, column=2, sticky="ew", padx=6, pady=(2, 0))
+        ctk.CTkEntry(m_grid, textvariable=self.var_atividade_val_manual, height=32, fg_color=BG_INPUT).grid(row=1, column=3, sticky="ew", padx=(6, 0), pady=(2, 0))
 
         return outer
 
@@ -635,8 +676,8 @@ class WizardConfiguracao(ctk.CTkToplevel):
 
                 if resultado.vinculo_unico:
                     self._ui(lambda: self._exibir_vinculo_unico())
-                    processos = sessao.carregar_processos()
-                    self._ui(lambda: self._preencher_processos(processos))
+                    planos = sessao.carregar_planos()
+                    self._ui(lambda: self._preencher_planos(planos))
                 elif resultado.vinculos:
                     self._ui(lambda: self._preencher_vinculos(resultado.vinculos))
                 else:
@@ -650,8 +691,8 @@ class WizardConfiguracao(ctk.CTkToplevel):
                 self._fechar_sessao_polare_sync()
                 msg = str(exc)
                 self._ui(
-                    lambda: self.lbl_polare_status.configure(
-                        text=f"❌ {msg}",
+                    lambda m=msg: self.lbl_polare_status.configure(
+                        text=f"❌ {m}",
                         text_color=ERROR,
                     )
                 )
@@ -667,21 +708,23 @@ class WizardConfiguracao(ctk.CTkToplevel):
 
     def _exibir_vinculo_unico(self) -> None:
         self.opt_vinculo.pack_forget()
-        self.lbl_vinculo_unico.pack(fill="x", pady=(4, 10))
+        self.lbl_vinculo_unico.pack(fill="x", pady=(4, 10), before=self.lbl_plano_titulo)
         self.lbl_polare_status.configure(
-            text="✅ Conectado! Buscando processos do seu plano...",
+            text="✅ Conectado! Buscando seus Planos Individuais...",
             text_color=PRIMARY_BRIGHT,
         )
 
     def _preencher_vinculos(self, vinculos: list[VinculoPolare]) -> None:
         self.lbl_vinculo_unico.pack_forget()
-        self.opt_vinculo.pack(fill="x", pady=(4, 10))
+        self.opt_vinculo.pack(fill="x", pady=(4, 10), before=self.lbl_plano_titulo)
         textos = [v.texto for v in vinculos]
         self.opt_vinculo.configure(values=textos)
         escolha = textos[0]
+        if self.cfg.vinculo_texto and self.cfg.vinculo_texto in textos:
+            escolha = self.cfg.vinculo_texto
         self.var_vinculo_sel.set(escolha)
         self.lbl_polare_status.configure(
-            text=f"✅ {len(vinculos)} vínculo(s) encontrado(s). Carregando processos...",
+            text=f"✅ {len(vinculos)} vínculo(s) encontrado(s). Buscando Planos Individuais...",
             text_color=PRIMARY_BRIGHT,
         )
         self._ao_selecionar_vinculo(escolha)
@@ -694,23 +737,95 @@ class WizardConfiguracao(ctk.CTkToplevel):
         if alvo is None:
             return
         self.lbl_polare_status.configure(
-            text="⏳ Carregando processos do vínculo selecionado...",
+            text="⏳ Carregando Planos Individuais do vínculo selecionado...",
             text_color=TEXT_SECONDARY,
         )
 
         def _worker() -> None:
             try:
-                processos = sessao.carregar_processos(
+                planos = sessao.carregar_planos(
                     vinculo_href=alvo.href,
                     vinculo_texto=alvo.texto,
                 )
-                self._ui(lambda: self._preencher_processos(processos))
+                self._ui(lambda: self._preencher_planos(planos))
             except Exception as exc:
                 erro_msg = str(exc)
                 self._ui(
                     lambda m=erro_msg: self.lbl_polare_status.configure(
                         text=f"❌ {m}",
                         text_color=ERROR,
+                    )
+                )
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _preencher_planos(self, planos: list[PlanoPolare]) -> None:
+        self._planos = planos
+        if not planos:
+            self._processos = []
+            self._atividades = []
+            self.opt_plano.configure(values=["Nenhum Plano Individual encontrado"])
+            self.var_plano_sel.set("Nenhum Plano Individual encontrado")
+            self.opt_processo.configure(values=["Selecione um Plano Individual válido"])
+            self.var_processo_sel.set("Selecione um Plano Individual válido")
+            self.opt_atividade.configure(values=["Selecione um processo acima"])
+            self.var_atividade_sel.set("Selecione um processo acima")
+            self.lbl_polare_status.configure(
+                text="⚠️ Nenhum Plano Individual encontrado neste vínculo. Selecione outro vínculo acima.",
+                text_color=WARNING,
+            )
+            return
+
+        textos = [p.texto for p in planos]
+        self.opt_plano.configure(values=textos)
+        escolhido = planos[0]
+        if self.cfg.plano_id:
+            por_id = next((p for p in planos if p.id_plano == self.cfg.plano_id), None)
+            if por_id is not None:
+                escolhido = por_id
+        elif self.cfg.plano_texto:
+            por_txt = next((p for p in planos if p.texto == self.cfg.plano_texto), None)
+            if por_txt is not None:
+                escolhido = por_txt
+
+        self.var_plano_sel.set(escolhido.texto)
+        self.var_plano_id_manual.set(escolhido.id_plano)
+        self.lbl_polare_status.configure(
+            text=f"✅ {len(planos)} Plano(s) Individual(is) encontrado(s). Carregando processos...",
+            text_color=PRIMARY_BRIGHT,
+        )
+        self._ao_selecionar_plano(escolhido.texto)
+
+    def _ao_selecionar_plano(self, texto_sel: str) -> None:
+        sessao = self._sessao_polare
+        if sessao is None:
+            return
+        alvo = next((p for p in self._planos if p.texto == texto_sel), None)
+        if alvo is None:
+            return
+        self.var_plano_id_manual.set(alvo.id_plano)
+        self.lbl_polare_status.configure(
+            text=f"⏳ Carregando processos do {alvo.texto}...",
+            text_color=TEXT_SECONDARY,
+        )
+
+        def _worker() -> None:
+            try:
+                processos = sessao.carregar_processos(
+                    plano_id=alvo.id_plano,
+                    plano_href=alvo.href,
+                    plano_texto=alvo.texto,
+                )
+                self._ui(lambda: self._preencher_processos(processos))
+            except Exception as exc:
+                erro_msg = str(exc)
+                self._ui(
+                    lambda m=erro_msg: (
+                        self.opt_processo.configure(values=["Indisponível neste plano"]),
+                        self.var_processo_sel.set("Indisponível neste plano"),
+                        self.opt_atividade.configure(values=["Indisponível neste plano"]),
+                        self.var_atividade_sel.set("Indisponível neste plano"),
+                        self.lbl_polare_status.configure(text=f"⚠️ {m}", text_color=WARNING),
                     )
                 )
 
@@ -767,8 +882,18 @@ class WizardConfiguracao(ctk.CTkToplevel):
             return
         textos = [a.texto for a in atividades]
         self.opt_atividade.configure(values=textos)
-        self.var_atividade_sel.set(textos[0])
-        self.var_atividade_val_manual.set(atividades[0].valor)
+        escolhida = atividades[0]
+        if self.cfg.atividade_valor:
+            por_val = next((a for a in atividades if a.valor == self.cfg.atividade_valor), None)
+            if por_val is not None:
+                escolhida = por_val
+        self.var_atividade_sel.set(escolhida.texto)
+        self.var_atividade_val_manual.set(escolhida.valor)
+
+    def _ao_selecionar_atividade(self, texto_sel: str) -> None:
+        alvo = next((a for a in self._atividades if a.texto == texto_sel), None)
+        if alvo is not None:
+            self.var_atividade_val_manual.set(alvo.valor)
 
     def _fechar_sessao_polare_sync(self) -> None:
         sessao = self._sessao_polare
@@ -995,7 +1120,9 @@ class WizardConfiguracao(ctk.CTkToplevel):
     # Passo 4 — Coleta Automática Inteligente
     # ------------------------------------------------------------------
     def _criar_passo_4(self) -> ctk.CTkFrame:
-        frame = ctk.CTkFrame(self.container, fg_color="transparent")
+        outer = ctk.CTkFrame(self.container, fg_color="transparent")
+        frame = ctk.CTkScrollableFrame(outer, fg_color="transparent")
+        frame.pack(fill="both", expand=True)
 
         ctk.CTkLabel(
             frame,
@@ -1017,12 +1144,12 @@ class WizardConfiguracao(ctk.CTkToplevel):
             justify="left",
             wraplength=760,
             anchor="w",
-        ).pack(fill="x", pady=(0, 20))
+        ).pack(fill="x", pady=(0, 16))
 
         card = criar_card(frame)
         card.pack(fill="x")
         c_inner = ctk.CTkFrame(card, fg_color="transparent")
-        c_inner.pack(fill="x", padx=24, pady=22)
+        c_inner.pack(fill="x", padx=24, pady=20)
 
         ctk.CTkSwitch(
             c_inner,
@@ -1047,7 +1174,7 @@ class WizardConfiguracao(ctk.CTkToplevel):
         ).pack(fill="x")
 
         info = criar_card(frame, fg_color=BG_CARD_ALT)
-        info.pack(fill="x", pady=(18, 0))
+        info.pack(fill="x", pady=(14, 4))
         ctk.CTkLabel(
             info,
             text=(
@@ -1062,7 +1189,7 @@ class WizardConfiguracao(ctk.CTkToplevel):
             anchor="w",
         ).pack(fill="x", padx=18, pady=14)
 
-        return frame
+        return outer
 
     # ------------------------------------------------------------------
     # Navegação e conclusão
@@ -1118,6 +1245,24 @@ class WizardConfiguracao(ctk.CTkToplevel):
                 cfg.vinculo_href = v_obj.href
             elif v_texto and v_texto not in ("Selecione...", "Conecte acima primeiro"):
                 cfg.vinculo_texto = v_texto
+
+        # Plano Individual selecionado
+        pl_texto = self.var_plano_sel.get().strip()
+        pl_obj = next((p for p in self._planos if p.texto == pl_texto), None)
+        if pl_obj is not None:
+            cfg.plano_id = pl_obj.id_plano
+            cfg.plano_texto = pl_obj.texto
+            cfg.plano_href = pl_obj.href
+        else:
+            id_manual = self.var_plano_id_manual.get().strip()
+            if id_manual:
+                cfg.plano_id = id_manual
+            if pl_texto and pl_texto not in (
+                "Selecione...",
+                "Conecte acima primeiro",
+                "Nenhum Plano Individual encontrado",
+            ):
+                cfg.plano_texto = pl_texto
 
         # Processo selecionado
         p_texto = self.var_processo_sel.get().strip()

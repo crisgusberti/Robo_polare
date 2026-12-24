@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ctypes
+import sys
 import tkinter as tk
 from typing import Any
 
@@ -63,28 +65,119 @@ def aplicar_icone(window: tk.Misc) -> None:
         pass
 
 
+class _WinRect(ctypes.Structure):
+    _fields_ = [
+        ("left", ctypes.c_long),
+        ("top", ctypes.c_long),
+        ("right", ctypes.c_long),
+        ("bottom", ctypes.c_long),
+    ]
+
+
+def obter_area_util_tela(window: tk.Misc) -> tuple[int, int, int, int, float]:
+    """Retorna ``(x, y, largura_fisica, altura_fisica, escala_ctk)`` da área útil do monitor."""
+    escala = 1.0
+    try:
+        fn_escala = getattr(window, "_get_window_scaling", None)
+        if callable(fn_escala):
+            escala = float(fn_escala() or 1.0)
+    except Exception:
+        escala = 1.0
+    if escala <= 0.2:
+        escala = 1.0
+
+    if sys.platform.startswith("win"):
+        try:
+            rect = _WinRect()
+            # SPI_GETWORKAREA = 48 (desconta automaticamente a barra de tarefas do Windows)
+            ok = ctypes.windll.user32.SystemParametersInfoW(48, 0, ctypes.byref(rect), 0)
+            w = int(rect.right - rect.left)
+            h = int(rect.bottom - rect.top)
+            if ok and w >= 400 and h >= 300:
+                return (int(rect.left), int(rect.top), w, h, escala)
+        except Exception:
+            pass
+
+    sw = max(640, int(window.winfo_screenwidth()))
+    sh = max(480, int(window.winfo_screenheight()) - 48)
+    return (0, 0, sw, sh, escala)
+
+
+def ajustar_minsize_seguro(window: tk.Wm, min_w: int, min_h: int) -> None:
+    """Define ``minsize`` limitado à área útil lógica do monitor (compatível com HighDPI)."""
+    try:
+        _wx, _wy, work_w, work_h, escala = obter_area_util_tela(window)  # type: ignore[arg-type]
+        max_log_w = max(420, int((work_w - 24) / escala))
+        max_log_h = max(320, int((work_h - 48) / escala))
+        window.minsize(min(min_w, max_log_w), min(min_h, max_log_h))
+    except Exception:
+        try:
+            window.minsize(min_w, min_h)
+        except Exception:
+            pass
+
+
+def maximizar_janela(window: tk.Wm) -> None:
+    """Maximiza a janela no Windows para ocupar toda a largura e área útil do monitor."""
+    def _aplicar() -> None:
+        try:
+            window.state("zoomed")
+        except Exception:
+            pass
+
+    try:
+        window.state("zoomed")
+    except Exception:
+        pass
+    try:
+        if hasattr(window, "after"):
+            window.after(60, _aplicar)  # type: ignore[attr-defined]
+    except Exception:
+        pass
+
+
 def centralizar_janela(
     window: tk.Wm,
     largura: int,
     altura: int,
     parent: tk.Misc | None = None,
+    ocupar_largura: bool = False,
+    margem_h: int = 24,
+    margem_v: int = 48,
 ) -> None:
-    """Centraliza uma janela na tela ou em relação à janela pai."""
+    """Dimensiona e centraliza uma janela respeitando a escala DPI do CustomTkinter e os limites do monitor."""
     try:
         window.update_idletasks()
-        if parent is not None and parent.winfo_exists():
+        work_x, work_y, work_w, work_h, escala = obter_area_util_tela(window)  # type: ignore[arg-type]
+
+        # CustomTkinter multiplica width/height por `escala`, mas mantém +x+y em pixels físicos.
+        max_log_w = max(420, int((work_w - margem_h) / escala))
+        max_log_h = max(320, int((work_h - margem_v) / escala))
+
+        largura_efetiva = max_log_w if ocupar_largura else min(largura, max_log_w)
+        altura_efetiva = min(altura, max_log_h)
+
+        phys_w = round(largura_efetiva * escala)
+        phys_h = round(altura_efetiva * escala)
+
+        if not ocupar_largura and parent is not None and parent.winfo_exists():
             px = parent.winfo_rootx()
             py = parent.winfo_rooty()
             pw = parent.winfo_width()
             ph = parent.winfo_height()
-            x = max(0, px + (pw - largura) // 2)
-            y = max(0, py + (ph - altura) // 2)
+            x = px + (pw - phys_w) // 2
+            y = py + (ph - phys_h) // 2
         else:
-            sw = window.winfo_screenwidth()
-            sh = window.winfo_screenheight()
-            x = max(0, (sw - largura) // 2)
-            y = max(0, (sh - altura) // 2)
-        window.geometry(f"{largura}x{altura}+{x}+{y}")
+            x = work_x + (work_w - phys_w) // 2
+            y = work_y + max(4, (work_h - phys_h) // 2 - 8)
+
+        # Garante que nenhuma borda da janela ultrapasse a área visível do monitor
+        x_max = work_x + max(0, work_w - phys_w)
+        y_max = work_y + max(0, work_h - phys_h)
+        x = max(work_x, min(x, x_max))
+        y = max(work_y, min(y, y_max))
+
+        window.geometry(f"{largura_efetiva}x{altura_efetiva}+{x}+{y}")
     except Exception:
         window.geometry(f"{largura}x{altura}")
 

@@ -23,6 +23,9 @@ class AppConfig:
     vinculo_unico: bool = False
     vinculo_texto: str = ""
     vinculo_href: str = ""
+    plano_id: str = ""
+    plano_texto: str = ""
+    plano_href: str = ""
     processo_valor: str = ""
     processo_texto: str = ""
     atividade_valor: str = ""

@@ -78,6 +78,16 @@ class VinculoPolare:
 
 
 @dataclass
+class PlanoPolare:
+    """Representa um Plano Individual disponível no Polare para o vínculo atual."""
+
+    id_plano: str
+    texto: str
+    href: str
+    status: str = ""
+
+
+@dataclass
 class ResultadoLoginPolare:
     """Resultado do login SSO indicando se há vínculo único ou múltiplos."""
 
@@ -406,9 +416,293 @@ def fazer_login_sso(
     return ResultadoLoginPolare(vinculo_unico=True, vinculos=[])
 
 
-def _clicar_nova_entrega_se_existir(driver: Any) -> bool:
+def _resolver_base_polare(driver: Any, fallback_url: str = "https://polare.ifrs.edu.br/polare") -> str:
+    """Extrai a URL base ``https://<host>/polare`` a partir da sessão atual."""
+    url_atual = getattr(driver, "current_url", "")
+    if not isinstance(url_atual, str) or not url_atual.startswith(("http://", "https://")):
+        url_atual = fallback_url
+    parsed = urlparse(url_atual)
+    if not parsed.scheme or not parsed.netloc:
+        return fallback_url.rstrip("/")
+    partes = [p for p in parsed.path.split("/") if p]
+    prefixo = f"/{partes[0]}" if partes and "polare" in partes[0].lower() else "/polare"
+    return f"{parsed.scheme}://{parsed.netloc}{prefixo}"
+
+
+def _extrair_id_plano(texto_ou_url: str) -> str:
+    """Extrai o código numérico do Plano Individual a partir de URL ou string."""
+    bruto = (texto_ou_url or "").strip()
+    if not bruto:
+        return ""
+    if bruto.isdigit():
+        return bruto
+    m = re.search(
+        r"/planos-individuais/(?:view/|edit/|impressao/|excel/|delete/)?(\d+)(?:/|\?|$)",
+        bruto,
+    )
+    if m:
+        return m.group(1)
+    m_cod = re.search(r"(?:c[óo]digo|id|#)\s*(\d+)\b", bruto, flags=re.IGNORECASE)
+    if m_cod:
+        return m_cod.group(1)
+    return ""
+
+
+def _prioridade_status_plano(status_ou_texto: str) -> int:
+    """Ordena planos Homologados / Em execução no topo da lista."""
+    t = (status_ou_texto or "").lower()
+    if "homologado" in t or "em execução" in t or "em execucao" in t or "vigente" in t:
+        return 0
+    if "elabora" in t or "pendente" in t or "aguardando" in t:
+        return 1
+    if "finalizado" in t or "encerrado" in t or "conclu" in t:
+        return 2
+    if "cancelado" in t or "exclu" in t:
+        return 3
+    return 1
+
+
+def _extrair_planos_da_pagina(driver: Any, base_polare: str) -> list[PlanoPolare]:
+    """Lê os cartões/linhas de Planos Individuais presentes no DOM atual."""
     try:
-        links = driver.find_elements(By.CSS_SELECTOR, "a[href*='/entregas/new']")
+        brutos = driver.execute_script(
+            """
+            const resultados = [];
+            const vistos = new Set();
+            const links = Array.from(document.querySelectorAll('a[href*="/planos-individuais/"]'));
+
+            for (const a of links) {
+                const hrefRaw = a.href || a.getAttribute('href') || '';
+                if (!hrefRaw || hrefRaw.includes('exibirAssinatura')) continue;
+
+                let match = hrefRaw.match(/\\/planos-individuais\\/view\\/(\\d+)(?:\\/|\\?|$)/);
+                if (!match) {
+                    match = hrefRaw.match(/\\/planos-individuais\\/(\\d+)\\/entregas\\//);
+                }
+                if (!match) continue;
+
+                const idPlano = match[1];
+                if (vistos.has(idPlano)) continue;
+                vistos.add(idPlano);
+
+                const linkTxt = (a.innerText || a.textContent || '').replace(/\\s+/g, ' ').trim();
+
+                let item = a.closest('.card-list-item, tr, .card, li');
+                if (!item) {
+                    let cur = a.parentElement;
+                    while (
+                        cur &&
+                        cur.parentElement &&
+                        !cur.parentElement.classList.contains('custom-scroll') &&
+                        cur.tagName !== 'TBODY' &&
+                        cur.tagName !== 'MAIN'
+                    ) {
+                        const t = (cur.innerText || '').replace(/\\s+/g, ' ').trim();
+                        if (t.length > 0 && t.length <= 280) {
+                            item = cur;
+                        }
+                        if (t.length > 280) break;
+                        cur = cur.parentElement;
+                    }
+                }
+
+                let cardTxt = '';
+                let statusBadge = '';
+                if (item) {
+                    const clone = item.cloneNode(true);
+                    clone.querySelectorAll('.modal, .dropdown-menu, script, style').forEach(el => el.remove());
+                    const badgeEl = clone.querySelector('.badge, [class*="status"], [class*="situacao"], span');
+                    if (badgeEl) {
+                        const bTxt = (badgeEl.innerText || badgeEl.textContent || '').replace(/\\s+/g, ' ').trim();
+                        if (bTxt && bTxt !== linkTxt && bTxt.length <= 40) {
+                            statusBadge = bTxt;
+                        }
+                    }
+                    cardTxt = (clone.innerText || clone.textContent || '').replace(/\\s+/g, ' ').trim();
+                }
+
+                resultados.push({
+                    id_plano: idPlano,
+                    href: hrefRaw,
+                    link_txt: linkTxt,
+                    card_txt: cardTxt,
+                    status: statusBadge
+                });
+            }
+            return resultados;
+            """
+        )
+    except Exception:
+        brutos = None
+
+    if not isinstance(brutos, list):
+        return []
+
+    planos: list[PlanoPolare] = []
+    termos_acao = (
+        "editar",
+        "excluir",
+        "termo de ciência",
+        "imprimir",
+        "planilha",
+        "sim, excluir",
+        "não, cancelar",
+    )
+
+    for idx, item in enumerate(brutos):
+        if not isinstance(item, dict):
+            continue
+        id_plano = str(item.get("id_plano", "")).strip()
+        if not id_plano.isdigit():
+            continue
+
+        link_txt = re.sub(r"\s+", " ", str(item.get("link_txt", ""))).strip()
+        card_txt = re.sub(r"\s+", " ", str(item.get("card_txt", ""))).strip()
+        status = re.sub(r"\s+", " ", str(item.get("status", ""))).strip()
+
+        # Limpa textos residuais de menus/ações se vieram via textContent
+        for termo in termos_acao:
+            card_txt = re.sub(rf"\b{re.escape(termo)}\b", " ", card_txt, flags=re.IGNORECASE)
+        card_txt = re.sub(r"\s+", " ", card_txt).strip(" -|•")
+
+        if not status and card_txt:
+            m_st = re.search(
+                r"\b(Homologado|Em execu[çc][ãa]o|Em elabora[çc][ãa]o|Finalizado|Pendente|Aguardando homologa[çc][ãa]o|Cancelado)\b",
+                card_txt,
+                flags=re.IGNORECASE,
+            )
+            if m_st:
+                status = m_st.group(1)
+
+        # Monta rótulo legível para o usuário escolher com clareza
+        titulo_base = link_txt
+        if not titulo_base or titulo_base.lower() in ("cadastrar entrega", "clique aqui para acessar", "visualizar"):
+            titulo_base = card_txt or f"Plano {id_plano}"
+
+        # Se o card tiver informações adicionais relevantes além do link_txt e do status
+        extra = card_txt
+        if link_txt:
+            extra = re.sub(rf"\b{re.escape(link_txt)}\b", " ", extra, count=1, flags=re.IGNORECASE)
+        if status:
+            extra = re.sub(rf"\b{re.escape(status)}\b", " ", extra, count=1, flags=re.IGNORECASE)
+        extra = re.sub(r"\s+", " ", extra).strip(" -|•:/")
+
+        prefixo_plano = (
+            titulo_base
+            if titulo_base.lower().startswith("plano")
+            else f"Plano {titulo_base}"
+        )
+        partes_label = [prefixo_plano]
+        if status and status.lower() not in prefixo_plano.lower():
+            partes_label.append(status)
+        if extra and extra.lower() not in prefixo_plano.lower() and len(extra) <= 90:
+            partes_label.append(extra)
+        label = " — ".join(partes_label) + f" (Código {id_plano})"
+
+        href_nova_entrega = f"{base_polare}/planos-individuais/{id_plano}/entregas/new?previousLink=meus-planos"
+        planos.append(
+            PlanoPolare(
+                id_plano=id_plano,
+                texto=label,
+                href=href_nova_entrega,
+                status=status,
+            )
+        )
+
+    # Ordena priorizando planos Homologados/Em execução, mantendo ordem original entre equivalentes
+    planos_ordenados = [
+        p
+        for _, p in sorted(
+            enumerate(planos),
+            key=lambda par: (_prioridade_status_plano(par[1].status or par[1].texto), par[0]),
+        )
+    ]
+    return planos_ordenados
+
+
+def descobrir_planos_individuais(
+    driver: Any,
+    wait: WebDriverWait | None = None,
+    log_cb: LogCallback | None = None,
+) -> list[PlanoPolare]:
+    """Navega até 'Meus Planos' e retorna todos os Planos Individuais do vínculo atual."""
+    _ = wait
+    base = _resolver_base_polare(driver)
+    _log(log_cb, "Buscando Planos Individuais disponíveis no Polare...")
+
+    # 1. Tenta a listagem completa em /planos-individuais/meus-planos
+    url_atual = getattr(driver, "current_url", "")
+    url_str = url_atual if isinstance(url_atual, str) else ""
+    if "planos-individuais/meus-planos" not in url_str:
+        clicou_menu = False
+        try:
+            links_mp = driver.find_elements(
+                By.CSS_SELECTOR,
+                "a[href*='/planos-individuais/meus-planos'], a[href*='meus-planos']",
+            )
+            if links_mp:
+                try:
+                    driver.execute_script("arguments[0].click();", links_mp[0])
+                except Exception:
+                    links_mp[0].click()
+                clicou_menu = True
+        except Exception:
+            clicou_menu = False
+
+        if not clicou_menu:
+            try:
+                driver.get(f"{base}/planos-individuais/meus-planos")
+            except Exception:
+                pass
+
+    planos: list[PlanoPolare] = []
+    for _ in range(10):
+        planos = _extrair_planos_da_pagina(driver, base)
+        if planos:
+            break
+        time.sleep(0.4)
+
+    if planos:
+        _log(log_cb, f"{len(planos)} Plano(s) Individual(is) encontrado(s).")
+        return planos
+
+    # 2. Fallback: verifica /entregas/current caso redirecione direto ao plano vigente
+    try:
+        driver.get(f"{base}/entregas/current")
+        time.sleep(1.0)
+    except Exception:
+        pass
+
+    planos = _extrair_planos_da_pagina(driver, base)
+    if planos:
+        _log(log_cb, f"{len(planos)} Plano(s) Individual(is) identificado(s) em Minhas Entregas.")
+        return planos
+
+    url_pos = getattr(driver, "current_url", "")
+    if isinstance(url_pos, str):
+        id_redirect = _extrair_id_plano(url_pos)
+        if id_redirect:
+            plano_unico = PlanoPolare(
+                id_plano=id_redirect,
+                texto=f"Plano Individual Vigente (Código {id_redirect})",
+                href=f"{base}/planos-individuais/{id_redirect}/entregas/new?previousLink=meus-planos",
+                status="Homologado",
+            )
+            _log(log_cb, f"Plano Individual vigente detectado: {plano_unico.texto}")
+            return [plano_unico]
+
+    _log(log_cb, "Nenhum Plano Individual encontrado para este vínculo.")
+    return []
+
+
+def _clicar_nova_entrega_se_existir(driver: Any, plano_id: str = "") -> bool:
+    seletor = (
+        f"a[href*='/planos-individuais/{plano_id}/entregas/new']"
+        if plano_id
+        else "a[href*='/entregas/new']"
+    )
+    try:
+        links = driver.find_elements(By.CSS_SELECTOR, seletor)
     except Exception:
         links = []
 
@@ -422,12 +716,60 @@ def _clicar_nova_entrega_se_existir(driver: Any) -> bool:
     return True
 
 
+def _formulario_entrega_carregado(driver: Any) -> bool:
+    try:
+        return bool(
+            driver.find_elements(By.ID, "tituloEntrega")
+            or driver.find_elements(By.ID, "select-processos")
+        )
+    except Exception:
+        return False
+
+
 def navegar_para_nova_entrega(
     driver: Any,
     wait: WebDriverWait,
     log_cb: LogCallback | None = None,
+    plano_id: str = "",
+    plano_href: str = "",
+    plano_texto: str = "",
 ) -> None:
-    """Navega dinamicamente até o formulário '+ Cadastrar entrega' do plano ativo."""
+    """Navega até o formulário '+ Cadastrar entrega' do Plano Individual escolhido (ou ativo)."""
+    id_alvo = _extrair_id_plano(plano_id) or _extrair_id_plano(plano_href) or _extrair_id_plano(plano_texto)
+    base = _resolver_base_polare(driver)
+
+    if id_alvo:
+        nome_exibicao = plano_texto or f"Código {id_alvo}"
+        _log(log_cb, f"Abrindo formulário '+ Cadastrar entrega' do Plano Individual ({nome_exibicao})...")
+
+        if not _clicar_nova_entrega_se_existir(driver, plano_id=id_alvo):
+            url_direta = (
+                plano_href
+                if (plano_href and "/entregas/new" in plano_href and plano_href.startswith("http"))
+                else f"{base}/planos-individuais/{id_alvo}/entregas/new?previousLink=meus-planos"
+            )
+            driver.get(url_direta)
+
+        try:
+            wait.until(_formulario_entrega_carregado)
+            return
+        except Exception:
+            # Tenta abrir a visualização do plano e clicar no botão '+ Cadastrar entrega'
+            try:
+                driver.get(f"{base}/planos-individuais/view/{id_alvo}?previousLink=meus-planos")
+                for _ in range(8):
+                    time.sleep(0.4)
+                    if _clicar_nova_entrega_se_existir(driver, plano_id=id_alvo):
+                        wait.until(_formulario_entrega_carregado)
+                        return
+            except Exception:
+                pass
+            raise RuntimeError(
+                f"O Plano Individual selecionado ({nome_exibicao}) não possui a opção "
+                "'+ Cadastrar entrega' liberada no Polare. Verifique se ele está "
+                "Homologado/Em execução ou escolha outro Plano Individual nas configurações."
+            )
+
     _log(log_cb, "Procurando opção '+ Cadastrar entrega' no Polare...")
 
     encontrou = _clicar_nova_entrega_se_existir(driver)
@@ -461,14 +803,20 @@ def navegar_para_nova_entrega(
             if encontrou:
                 break
 
+    # Se meus-planos não tem link direto '/entregas/new', descobre o primeiro plano homologado
+    if not encontrou:
+        planos_descobertos = _extrair_planos_da_pagina(driver, base)
+        if planos_descobertos:
+            primeiro = planos_descobertos[0]
+            _log(log_cb, f"Abrindo Plano Individual detectado: {primeiro.texto}...")
+            driver.get(primeiro.href)
+            encontrou = True
+
     if not encontrou:
         raise RuntimeError(MENSAGEM_SEM_PLANO_ATIVO)
 
     _log(log_cb, "Aguardando carregamento do formulário de entrega...")
-    wait.until(
-        lambda d: d.find_elements(By.ID, "tituloEntrega")
-        or d.find_elements(By.ID, "select-processos")
-    )
+    wait.until(_formulario_entrega_carregado)
 
 
 def _selecionar_vinculo(
@@ -478,7 +826,28 @@ def _selecionar_vinculo(
     matricula: str = "",
     log_cb: LogCallback | None = None,
 ) -> bool:
-    """Seleciona o cartão de vínculo no Polare por href, texto, matrícula ou fallback."""
+    """Seleciona o cartão de vínculo no Polare por href, texto, matrícula ou fallback.
+
+    Caso o navegador já tenha saído da tela ``/polare/vinculos`` (ex.: usuário
+    trocou o vínculo no dropdown durante a configuração), retorna primeiro para
+    a listagem de vínculos para efetivar a troca de contexto no Polare.
+    """
+    try:
+        tem_links = bool(driver.find_elements(By.CSS_SELECTOR, 'a[href*="/polare/vinculos/"]'))
+    except Exception:
+        tem_links = False
+
+    if not tem_links and (vinculo_href or vinculo_texto or matricula):
+        base = _resolver_base_polare(driver)
+        try:
+            driver.get(f"{base}/vinculos")
+            for _ in range(10):
+                if driver.find_elements(By.CSS_SELECTOR, 'a[href*="/polare/vinculos/"]'):
+                    break
+                time.sleep(0.3)
+        except Exception:
+            pass
+
     escolhido = driver.execute_script(
         """
         const hrefAlvo = (arguments[0] || '').trim().toLowerCase();
@@ -698,6 +1067,8 @@ class SessaoDescobertaPolare:
         self.wait: WebDriverWait | None = None
         self.resultado_login: ResultadoLoginPolare | None = None
         self._formulario_aberto = False
+        self._vinculo_aplicado: str = ""
+        self._plano_aplicado: str = ""
 
     def conectar(
         self,
@@ -714,6 +1085,8 @@ class SessaoDescobertaPolare:
         self.driver = criar_driver(preferencia=navegador, log_cb=self.log_cb)
         self.wait = WebDriverWait(self.driver, 15)
         self._formulario_aberto = False
+        self._vinculo_aplicado = ""
+        self._plano_aplicado = ""
         try:
             self.resultado_login = fazer_login_sso(
                 self.driver,
@@ -728,27 +1101,66 @@ class SessaoDescobertaPolare:
             self.fechar()
             raise
 
+    def _garantir_vinculo(self, vinculo_href: str = "", vinculo_texto: str = "") -> None:
+        if self.driver is None:
+            return
+        if not (self.resultado_login and not self.resultado_login.vinculo_unico):
+            return
+        chave = f"{vinculo_href.strip()}|{vinculo_texto.strip()}"
+        if chave and chave == self._vinculo_aplicado:
+            return
+        _selecionar_vinculo(
+            self.driver,
+            vinculo_href=vinculo_href,
+            vinculo_texto=vinculo_texto,
+            log_cb=self.log_cb,
+        )
+        self._vinculo_aplicado = chave
+        self._plano_aplicado = ""
+        self._formulario_aberto = False
+        time.sleep(1.0)
+
+    def carregar_planos(
+        self,
+        vinculo_href: str = "",
+        vinculo_texto: str = "",
+    ) -> list[PlanoPolare]:
+        """Seleciona o vínculo (quando houver múltiplos) e lista os Planos Individuais."""
+        if self.driver is None or self.wait is None:
+            raise RuntimeError("Sessão do Polare não está conectada.")
+
+        self._garantir_vinculo(vinculo_href=vinculo_href, vinculo_texto=vinculo_texto)
+        self._formulario_aberto = False
+        self._plano_aplicado = ""
+        return descobrir_planos_individuais(self.driver, self.wait, log_cb=self.log_cb)
+
     def carregar_processos(
         self,
         vinculo_href: str = "",
         vinculo_texto: str = "",
+        plano_id: str = "",
+        plano_href: str = "",
+        plano_texto: str = "",
     ) -> list[OpcaoSelect]:
-        """Seleciona o vínculo (se necessário), abre nova entrega e lista processos."""
+        """Seleciona o vínculo/plano (se necessário), abre nova entrega e lista processos."""
         if self.driver is None or self.wait is None:
             raise RuntimeError("Sessão do Polare não está conectada.")
 
-        if not self._formulario_aberto:
-            if self.resultado_login and not self.resultado_login.vinculo_unico:
-                _selecionar_vinculo(
-                    self.driver,
-                    vinculo_href=vinculo_href,
-                    vinculo_texto=vinculo_texto,
-                    log_cb=self.log_cb,
-                )
-                time.sleep(1.0)
+        if vinculo_href or vinculo_texto:
+            self._garantir_vinculo(vinculo_href=vinculo_href, vinculo_texto=vinculo_texto)
 
-            navegar_para_nova_entrega(self.driver, self.wait, log_cb=self.log_cb)
+        chave_plano = _extrair_id_plano(plano_id) or _extrair_id_plano(plano_href) or "auto"
+        if not self._formulario_aberto or chave_plano != self._plano_aplicado:
+            navegar_para_nova_entrega(
+                self.driver,
+                self.wait,
+                log_cb=self.log_cb,
+                plano_id=plano_id,
+                plano_href=plano_href,
+                plano_texto=plano_texto,
+            )
             self._formulario_aberto = True
+            self._plano_aplicado = chave_plano
 
         self.wait.until(EC.presence_of_element_located((By.ID, "select-processos")))
         opcoes = _ler_opcoes_select(self.driver, "#select-processos")
@@ -782,6 +1194,8 @@ class SessaoDescobertaPolare:
                 self.driver = None
                 self.wait = None
                 self._formulario_aberto = False
+                self._vinculo_aplicado = ""
+                self._plano_aplicado = ""
 
 
 def lancar_entrega_polare(
@@ -820,7 +1234,14 @@ def lancar_entrega_polare(
             )
             time.sleep(1.5)
 
-        navegar_para_nova_entrega(driver, wait, log_cb=log_cb)
+        navegar_para_nova_entrega(
+            driver,
+            wait,
+            log_cb=log_cb,
+            plano_id=cfg.plano_id,
+            plano_href=cfg.plano_href,
+            plano_texto=cfg.plano_texto,
+        )
 
         _log(log_cb, "Preenchendo campos do formulário...")
         wait.until(EC.presence_of_element_located((By.ID, "tituloEntrega")))

@@ -42,11 +42,13 @@ from robo_polare.ui.theme import (
     TEXT_SECONDARY,
     WARNING,
     WARNING_BG,
+    ajustar_minsize_seguro,
     aplicar_icone,
     centralizar_janela,
     configurar_tema,
     criar_card,
     fonte,
+    maximizar_janela,
     mostrar_modal_2fa,
 )
 from robo_polare.ui.wizard import WizardConfiguracao
@@ -136,9 +138,10 @@ class AppRoboPolare(ctk.CTk):
 
         self.title("Robô Polare — Automação de Entregas IFRS")
         self.configure(fg_color=BG_APP)
-        self.minsize(780, 700)
+        ajustar_minsize_seguro(self, 680, 500)
         aplicar_icone(self)
-        centralizar_janela(self, 920, 840)
+        centralizar_janela(self, 1280, 860, ocupar_largura=True)
+        maximizar_janela(self)
         self.protocol("WM_DELETE_WINDOW", self._ao_fechar)
 
         self._construir_ui()
@@ -169,30 +172,12 @@ class AppRoboPolare(ctk.CTk):
         bar.pack(fill="x")
 
         inner = ctk.CTkFrame(bar, fg_color="transparent")
-        inner.pack(fill="x", padx=22, pady=12)
+        inner.pack(fill="x", padx=18, pady=10)
 
-        left = ctk.CTkFrame(inner, fg_color="transparent")
-        left.pack(side="left", fill="x", expand=True)
-
-        ctk.CTkLabel(
-            left,
-            text="🤖  Robô Polare — Automação de Entregas IFRS",
-            font=fonte(18, "bold"),
-            text_color=TEXT_PRIMARY,
-            anchor="w",
-        ).pack(fill="x")
-
-        self.lbl_subtitulo = ctk.CTkLabel(
-            left,
-            text="",
-            font=fonte(12),
-            text_color=TEXT_MUTED,
-            anchor="w",
-        )
-        self.lbl_subtitulo.pack(fill="x", pady=(2, 0))
-
+        # IMPORTANTE: empacota os botões da direita PRIMEIRO para que textos longos
+        # de vínculo/plano/atividade à esquerda jamais empurrem os botões para fora da tela.
         right = ctk.CTkFrame(inner, fg_color="transparent")
-        right.pack(side="right")
+        right.pack(side="right", padx=(12, 0))
 
         # Badge ao vivo do ActivityWatch
         self.aw_badge = ctk.CTkFrame(
@@ -202,7 +187,7 @@ class AppRoboPolare(ctk.CTk):
             border_width=1,
             border_color=BORDER_SUBTLE,
         )
-        self.aw_badge.pack(side="left", padx=(0, 10))
+        self.aw_badge.pack(side="left", padx=(0, 8))
 
         self.lbl_aw_badge = ctk.CTkLabel(
             self.aw_badge,
@@ -215,7 +200,7 @@ class AppRoboPolare(ctk.CTk):
         self.btn_aw_quick_start = ctk.CTkButton(
             self.aw_badge,
             text="Iniciar",
-            width=58,
+            width=56,
             height=24,
             fg_color=SECONDARY,
             hover_color=SECONDARY_HOVER,
@@ -226,7 +211,7 @@ class AppRoboPolare(ctk.CTk):
         ctk.CTkButton(
             right,
             text="🧭 Assistente",
-            width=112,
+            width=108,
             height=34,
             fg_color=NEUTRAL_BTN,
             hover_color=NEUTRAL_BTN_HOVER,
@@ -237,13 +222,43 @@ class AppRoboPolare(ctk.CTk):
         ctk.CTkButton(
             right,
             text="⚙️ Configurações",
-            width=128,
+            width=124,
             height=34,
             fg_color=NEUTRAL_BTN,
             hover_color=NEUTRAL_BTN_HOVER,
             font=fonte(12, "bold"),
             command=self._abrir_configuracoes,
         ).pack(side="left")
+
+        left = ctk.CTkFrame(inner, fg_color="transparent")
+        left.pack(side="left", fill="x", expand=True)
+
+        self.lbl_titulo_app = ctk.CTkLabel(
+            left,
+            text="🤖  Robô Polare — Automação de Entregas IFRS",
+            font=fonte(17, "bold"),
+            text_color=TEXT_PRIMARY,
+            anchor="w",
+            justify="left",
+        )
+        self.lbl_titulo_app.pack(fill="x")
+
+        self.lbl_subtitulo = ctk.CTkLabel(
+            left,
+            text="",
+            font=fonte(12),
+            text_color=TEXT_MUTED,
+            anchor="w",
+            justify="left",
+        )
+        self.lbl_subtitulo.pack(fill="x", pady=(2, 0))
+
+        def _ajustar_wrap_topo(event: object) -> None:
+            largura = getattr(event, "width", 0)
+            if isinstance(largura, int) and largura > 140:
+                self.lbl_subtitulo.configure(wraplength=max(160, largura - 12))
+
+        left.bind("<Configure>", _ajustar_wrap_topo)
 
     def _construir_card_coleta(self, parent: ctk.CTkFrame) -> None:
         card = criar_card(parent)
@@ -418,29 +433,6 @@ class AppRoboPolare(ctk.CTk):
         toolbar = ctk.CTkFrame(inner, fg_color="transparent")
         toolbar.pack(fill="x", pady=(4, 8))
 
-        self.entry_nova_tarefa = ctk.CTkEntry(
-            toolbar,
-            textvariable=self.var_nova_tarefa,
-            placeholder_text="+ Adicionar nova tarefa manualmente...",
-            height=34,
-            fg_color=BG_INPUT,
-            border_color=BORDER_SUBTLE,
-            font=fonte(12),
-        )
-        self.entry_nova_tarefa.pack(side="left", fill="x", expand=True, padx=(0, 8))
-        self.entry_nova_tarefa.bind("<Return>", lambda _e: self._adicionar_tarefa())
-
-        ctk.CTkButton(
-            toolbar,
-            text="Adicionar",
-            width=96,
-            height=34,
-            fg_color=PRIMARY,
-            hover_color=PRIMARY_HOVER,
-            font=fonte(12, "bold"),
-            command=self._adicionar_tarefa,
-        ).pack(side="left", padx=(0, 10))
-
         self.seg_editor = ctk.CTkSegmentedButton(
             toolbar,
             values=[MODO_LISTA, MODO_TEXTO],
@@ -452,6 +444,29 @@ class AppRoboPolare(ctk.CTk):
             command=self._alternar_modo_editor,
         )
         self.seg_editor.pack(side="right")
+
+        ctk.CTkButton(
+            toolbar,
+            text="Adicionar",
+            width=96,
+            height=34,
+            fg_color=PRIMARY,
+            hover_color=PRIMARY_HOVER,
+            font=fonte(12, "bold"),
+            command=self._adicionar_tarefa,
+        ).pack(side="right", padx=(0, 10))
+
+        self.entry_nova_tarefa = ctk.CTkEntry(
+            toolbar,
+            textvariable=self.var_nova_tarefa,
+            placeholder_text="+ Adicionar nova tarefa manualmente...",
+            height=34,
+            fg_color=BG_INPUT,
+            border_color=BORDER_SUBTLE,
+            font=fonte(12),
+        )
+        self.entry_nova_tarefa.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self.entry_nova_tarefa.bind("<Return>", lambda _e: self._adicionar_tarefa())
 
         # Área da Lista Visual
         self.frame_lista_visual = ctk.CTkScrollableFrame(
@@ -523,10 +538,16 @@ class AppRoboPolare(ctk.CTk):
             font=fonte(12),
             text_color=TEXT_SECONDARY,
             anchor="w",
-            wraplength=820,
             justify="left",
         )
         self.lbl_alvo.pack(fill="x", pady=(0, 10))
+
+        def _ajustar_wrap_alvo(event: object) -> None:
+            largura = getattr(event, "width", 0)
+            if isinstance(largura, int) and largura > 180:
+                self.lbl_alvo.configure(wraplength=max(200, largura - 16))
+
+        inner.bind("<Configure>", _ajustar_wrap_alvo)
 
         self.btn_lancar = ctk.CTkButton(
             inner,
@@ -592,10 +613,24 @@ class AppRoboPolare(ctk.CTk):
             if self.cfg.vinculo_unico
             else (self.cfg.vinculo_texto or "Vínculo pendente")
         )
+        if len(vinculo) > 44:
+            vinculo = vinculo[:41] + "..."
+
+        plano_curto = self.cfg.plano_texto or (
+            f"Plano #{self.cfg.plano_id}" if self.cfg.plano_id else ""
+        )
+        if len(plano_curto) > 36:
+            plano_curto = plano_curto[:33] + "..."
+
         atividade_curta = self.cfg.atividade_texto or "Atividade pendente"
-        if len(atividade_curta) > 48:
-            atividade_curta = atividade_curta[:45] + "..."
-        self.lbl_subtitulo.configure(text=f"{usuario}  •  {vinculo}  •  {atividade_curta}")
+        if len(atividade_curta) > 42:
+            atividade_curta = atividade_curta[:39] + "..."
+
+        partes_sub = [usuario, vinculo]
+        if plano_curto:
+            partes_sub.append(plano_curto)
+        partes_sub.append(atividade_curta)
+        self.lbl_subtitulo.configure(text="  •  ".join(partes_sub))
 
         if self.cfg.modo_resumo == "gemini":
             self.lbl_modo_badge.configure(
@@ -618,10 +653,13 @@ class AppRoboPolare(ctk.CTk):
         )
         if tem_alvo:
             self.banner_alvo_incompleto.pack_forget()
+            plano_txt = self.cfg.plano_texto or (
+                f"Código {self.cfg.plano_id}" if self.cfg.plano_id else "Automático (plano vigente)"
+            )
             p_txt = self.cfg.processo_texto or self.cfg.processo_valor
             a_txt = self.cfg.atividade_texto or self.cfg.atividade_valor
             self.lbl_alvo.configure(
-                text=f"Processo: {p_txt}  |  Atividade: {a_txt}",
+                text=f"Plano Individual: {plano_txt}  |  Processo: {p_txt}  |  Atividade: {a_txt}",
                 text_color=TEXT_SECONDARY,
             )
             self.lbl_alvo.pack(fill="x", pady=(0, 10), before=self.btn_lancar)
