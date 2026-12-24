@@ -10,6 +10,7 @@ from typing import Callable
 
 import customtkinter as ctk
 
+from robo_polare import __version__
 from robo_polare.config import AppConfig, salvar_config
 from robo_polare.paths import get_app_data_dir, registrar_log
 from robo_polare.polare_bot import (
@@ -114,7 +115,7 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
 
         self.var_coleta_auto = ctk.BooleanVar(value=cfg.coleta_automatica_ao_abrir)
 
-        self.title("Configurações — Robô Polare")
+        self.title(f"Configurações — Robô Polare v{__version__}")
         self.configure(fg_color=BG_APP)
         ajustar_minsize_seguro(self, 640, 460)
         aplicar_icone(self)
@@ -136,13 +137,29 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
     def _construir_ui(self) -> None:
         header = ctk.CTkFrame(self, fg_color=BG_CARD, corner_radius=0)
         header.pack(fill="x")
+
+        h_inner = ctk.CTkFrame(header, fg_color="transparent")
+        h_inner.pack(fill="x", padx=24, pady=12)
+
+        self.lbl_versao_badge = ctk.CTkLabel(
+            h_inner,
+            text=f"Versão v{__version__}",
+            font=fonte(12, "bold"),
+            text_color=PRIMARY_BRIGHT,
+            fg_color=BG_INPUT,
+            corner_radius=8,
+            padx=12,
+            pady=4,
+        )
+        self.lbl_versao_badge.pack(side="right", padx=(12, 0))
+
         ctk.CTkLabel(
-            header,
+            h_inner,
             text="⚙️  Configurações do Robô Polare",
             font=fonte(18, "bold"),
             text_color=TEXT_PRIMARY,
             anchor="w",
-        ).pack(fill="x", padx=24, pady=14)
+        ).pack(side="left", fill="x", expand=True)
 
         self.tabs = ctk.CTkTabview(
             self,
@@ -192,6 +209,13 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
             font=fonte(13, "bold"),
             command=self._salvar,
         ).pack(side="right")
+
+        ctk.CTkLabel(
+            f_inner,
+            text=f"Robô Polare v{__version__}",
+            font=fonte(12),
+            text_color=TEXT_MUTED,
+        ).pack(side="left", padx=16)
 
     # ------------------------------------------------------------------
     # Aba 1 — Conta & Polare
@@ -699,6 +723,14 @@ class JanelaConfiguracoes(ctk.CTkToplevel):
             text_color=TEXT_PRIMARY,
             anchor="w",
         ).pack(fill="x", pady=(0, 6))
+
+        ctk.CTkLabel(
+            y_in,
+            text=f"Versão instalada: Robô Polare v{__version__}",
+            font=fonte(12, "bold"),
+            text_color=PRIMARY_BRIGHT,
+            anchor="w",
+        ).pack(fill="x", pady=(0, 4))
 
         ctk.CTkLabel(
             y_in,
